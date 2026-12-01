@@ -127,7 +127,9 @@ Cloud.mapAudit = function (r) {
 };
 
 /* ---- auth ---- */
+Cloud.STUDENT_DOMAIN = 'students.habib-edu.app';
 Cloud.signIn = async function (email, password) {
+  if (!email.includes('@')) email = email.toLowerCase() + '@' + Cloud.STUDENT_DOMAIN;
   const {error} = await Cloud.sb.auth.signInWithPassword({email, password});
   if (error) throw new Error(/confirm/i.test(error.message) ? 'لم يتم تأكيد البريد بعد – افتح رسالة التأكيد في بريدك أولًا.' : 'البريد أو كلمة المرور غير صحيحة.');
   await Cloud.pull();
@@ -138,3 +140,19 @@ Cloud.signUp = async function (email, password, fullName) {
   return data;
 };
 Cloud.signOut = async function () { try { await Cloud.sb.auth.signOut(); } catch {} Cloud.uid = null; DB = emptyDB(); await Cloud.pull().catch(() => {}); };
+
+/* ---- student accounts: created on the server by the Edge Function «student-account» ---- */
+async function cloudStudentAccount(s, exists) {
+  if (!guardWrite(currentUser())) return;
+  if (exists && !await confirmAction(`إعادة تعيين كلمة مرور ${s.name}؟`)) return;
+  toast('جاري إنشاء بيانات الدخول…');
+  try {
+    const {data:{session}} = await Cloud.sb.auth.getSession();
+    const r = await fetch(CLOUD.url + '/functions/v1/student-account', {method:'POST', headers:{'Content-Type':'application/json', apikey:CLOUD.key, Authorization:'Bearer ' + session.access_token}, body:JSON.stringify({student_id:s.id})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(j.error === 'subscription' ? 'اشتراكك غير فعّال.' : j.error === 'forbidden' ? 'هذا الطالب ليس من طلابك.' : (j.error || ('HTTP ' + r.status)));
+    await Cloud.pull();
+    await formDialog('بيانات دخول الطالب', [{type:'html', html:`<p>سلّم هذه البيانات للطالب (لن تظهر مرة أخرى). يدخل من «تسجيل الدخول» ← «طالب».</p><div class="demo" dir="ltr" style="text-align:center;font-size:1.1rem">username: <b>${esc(j.username)}</b><br>password: <b>${esc(j.password)}</b></div>`}], 'تم');
+    route();
+  } catch (e) { toast('تعذّر إنشاء الحساب: ' + Cloud.err(e)); }
+}

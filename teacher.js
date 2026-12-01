@@ -302,7 +302,7 @@ PAGES.profile = {roles:['teacher','admin'], render(user, id) {
   $('#bed').onclick = () => editStudent(user, s);
   $('#bnote').onclick = () => { if (!guardWrite(user)) return; const v = $('#tnote').value.trim(); if (v !== s.note) { audit('student', s.id, 'note', s.note, v, `ملاحظة المعلم – ${s.name}`); s.note = v; save(); } toast('تم حفظ الملاحظة ✔'); };
   $('#bacc').onclick = async () => {
-    if (Cloud.on) return toast('حسابات الطلاب في النسخة السحابية: الخطوة القادمة من التطوير.');
+    if (Cloud.on) return cloudStudentAccount(s, !!acct);
     if (!guardWrite(user)) return; const pw = randPass();
     if (acct) { if (!await confirmAction(`إعادة تعيين كلمة مرور ${s.name}؟`)) return; acct.pass = await hashPass(acct.username, pw); }
     else { let un = 's' + s.schoolNo.replace(/\D/g, ''); if (DB.users.some(u => u.username === un)) un += Math.floor(Math.random() * 90 + 10); DB.users.push({id:uid('u'), role:'student', username:un, name:s.name, studentId:s.id, ownerId:s.teacherId, pass:await hashPass(un, pw)}); }

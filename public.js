@@ -52,7 +52,7 @@ PAGES.login = {render() {
     ${brand()}<h2>تسجيل الدخول</h2>
     <div class="roles">${roles.map(([k, t, ic]) => `<button type="button" class="role ${k === loginRole ? 'on' : ''}" data-role="${k}">${ic}${t}</button>`).join('')}</div>
     <form id="lf" autocomplete="on">
-      <label class="fl" for="lu">${Cloud.on ? 'البريد الإلكتروني' : 'اسم المستخدم'}</label><input class="inp" id="lu" autocomplete="${Cloud.on ? 'email' : 'username'}" ${Cloud.on ? 'type="email"' : ''} required dir="ltr">
+      <label class="fl" for="lu">${Cloud.on ? 'البريد الإلكتروني (أو اسم مستخدم الطالب)' : 'اسم المستخدم'}</label><input class="inp" id="lu" autocomplete="${Cloud.on ? 'email' : 'username'}" ${Cloud.on ? 'inputmode="email"' : ''} required dir="ltr">
       <label class="fl" for="lp">كلمة المرور</label><input class="inp" id="lp" type="password" autocomplete="current-password" required dir="ltr">
       <div id="lerr" class="err hidden"></div>
       <button class="btn btn-teal" style="width:100%;justify-content:center;margin-top:16px" type="submit">دخول</button>
