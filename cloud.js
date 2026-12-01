@@ -34,15 +34,25 @@ const MAP = {
   plans:   {local:'__plans', adminOnly:true, noDelete:true,
             from:r => ({id:r.id, name:r.name, price:+r.price, maxClasses:r.max_classes, maxStudents:r.max_students, public:r.is_public}),
             to:x => ({id:x.id, name:x.name, price:x.price, max_classes:x.maxClasses, max_students:x.maxStudents, is_public:!!x.public})},
+  questions:{from:r => ({id:r.id, teacherId:r.teacher_id, subject:r.subject || '', grade:r.grade || '', unit:r.unit || '', lesson:r.lesson || '', type:r.type, diff:r.diff, points:+r.points, text:r.text, options:r.options || [], answer:r.answer || '', steps:r.steps || '', source:r.source || '', year:r.year || ''}),
+            to:x => ({id:x.id, teacher_id:x.teacherId, subject:x.subject, grade:x.grade, unit:x.unit, lesson:x.lesson, type:x.type, diff:x.diff, points:x.points, text:x.text, options:x.options || [], answer:x.answer, steps:x.steps, source:x.source, year:x.year})},
+  tests:   {from:r => ({id:r.id, teacherId:r.teacher_id, classId:r.class_id, title:r.title, duration:r.duration, forms:r.forms, items:r.items || [], instructions:r.instructions || '', at:Date.parse(r.created_at)}),
+            to:x => ({id:x.id, teacher_id:x.teacherId, class_id:x.classId || null, title:x.title, duration:x.duration, forms:x.forms, items:x.items, instructions:x.instructions})},
+  assignments:{from:r => ({id:r.id, teacherId:r.teacher_id, classId:r.class_id, title:r.title, body:r.body || '', due:r.due, maxScore:+r.max_score, examId:r.exam_id, fileIds:r.file_ids || [], at:Date.parse(r.created_at)}),
+            to:x => ({id:x.id, teacher_id:x.teacherId, class_id:x.classId, title:x.title, body:x.body, due:x.due, max_score:x.maxScore, exam_id:x.examId || null, file_ids:x.fileIds || []})},
+  files:   {from:r => ({id:r.id, teacherId:r.teacher_id, kind:r.kind, name:r.name, size:+r.size, mime:r.mime || '', path:r.path, classId:r.class_id, shared:r.shared, meta:r.meta || {}, assignmentId:r.assignment_id, studentId:r.student_id, at:Date.parse(r.created_at)}),
+            to:x => ({id:x.id, teacher_id:x.teacherId, kind:x.kind, name:x.name, size:x.size, mime:x.mime, path:x.path, class_id:x.classId || null, shared:!!x.shared, meta:x.meta || {}, assignment_id:x.assignmentId || null, student_id:x.studentId || null})},
+  submissions:{from:r => ({id:r.id, assignmentId:r.assignment_id, studentId:r.student_id, teacherId:r.teacher_id, text:r.text || '', fileIds:r.file_ids || [], at:Date.parse(r.submitted_at), score:r.score == null ? null : +r.score, feedback:r.feedback || '', gradedAt:r.graded_at ? Date.parse(r.graded_at) : null}),
+            to:x => ({id:x.id, assignment_id:x.assignmentId, student_id:x.studentId, teacher_id:x.teacherId, text:x.text, file_ids:x.fileIds || [], submitted_at:new Date(x.at).toISOString(), score:x.score, feedback:x.feedback || null, graded_at:x.gradedAt ? new Date(x.gradedAt).toISOString() : null})},
   settings:{local:'__settings', adminOnly:true, noDelete:true, noInsert:true,
             from:r => ({id:1, subscriptionsEnabled:r.subscriptions_enabled, currency:r.currency, trialDays:r.trial_days, paymentInfo:r.payment_info}),
             to:x => ({id:1, subscriptions_enabled:!!x.subscriptionsEnabled, currency:x.currency, trial_days:x.trialDays, payment_info:x.paymentInfo})},
 };
-const PUSH_ORDER = ['settings','plans','profiles','schemes','classes','students','exams','daily','grades','notifications'];
+const PUSH_ORDER = ['settings','plans','profiles','schemes','classes','students','exams','daily','grades','notifications','questions','tests','assignments','files','submissions'];
 const localRows = t => t === 'settings' ? [{id:1, ...DB.settings}] : t === 'plans' ? DB.settings.plans : DB[MAP[t].local || t] || [];
 
 function emptyDB() {
-  return {meta:{version:APP.version, schema:APP.schema, mode:'cloud'}, settings:DEFAULT_SETTINGS(), users:[], schemes:[], classes:[], students:[], daily:[], exams:[], grades:[], homework:[], notifications:[], activity:[], audit:[], notes:[]};
+  return {meta:{version:APP.version, schema:APP.schema, mode:'cloud'}, settings:DEFAULT_SETTINGS(), users:[], schemes:[], classes:[], students:[], daily:[], exams:[], grades:[], homework:[], notifications:[], activity:[], audit:[], notes:[], files:[], assignments:[], submissions:[], questions:[], tests:[]};
 }
 
 Cloud.init = function () {
@@ -62,7 +72,7 @@ Cloud.pull = async function () {
   if (settings[0]) Object.assign(DB.settings, MAP.settings.from(settings[0]));
   if (plans.length) DB.settings.plans = plans.map(MAP.plans.from).sort((a, b) => a.price - b.price);
   if (Cloud.uid) {
-    const names = ['profiles','schemes','classes','students','exams','daily','grades','notifications'];
+    const names = ['profiles','schemes','classes','students','exams','daily','grades','notifications','questions','tests','assignments','files','submissions'];
     const res = await Promise.all(names.map(one));
     names.forEach((t, i) => { DB[MAP[t].local || t] = res[i].map(MAP[t].from); });
     const {data:aud} = await sb.from('audit_log').select('*').order('at', {ascending:false}).limit(1000);

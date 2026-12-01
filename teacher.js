@@ -11,12 +11,12 @@ PAGES.teacher = {roles:['teacher','admin'], render(user) {
   if (!att.some(a => a.date === day)) { const ds = [...new Set(att.map(a => a.date))].sort(); day = ds[ds.length - 1] || today(); isToday = false; }
   const cnt = st => att.filter(a => a.date === day && a.status === st).length;
   const upcoming = DB.exams.filter(e => cIds.has(e.classId) && e.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
-  const toGrade = DB.homework.filter(h => cIds.has(h.classId)).reduce((n, h) => n + h.submissions.filter(s => s.status === 'submitted').length, 0);
+  const toGrade = (DB.submissions || []).filter(s => s.score == null && DB.assignments.some(a => a.id === s.assignmentId && cIds.has(a.classId))).length;
   const follow = followList(students, att);
   const clsAvg = classes.map(c => ({c, v:avg(students.filter(s => s.classId === c.id).map(s => Data.studentPct(s.id)).filter(v => v != null))}));
   const cName = id => (DB.classes.find(x => x.id === id) || {}).section || '';
   const acts = DB.activity.filter(a => user.role === 'admin' || a.by === user.id).slice(0, 6);
-  const quick = [[I.addUser,'إضافة طالب','students','add'],[I.check,'تسجيل حضور','followup'],[I.grade,'رصد درجات','grades'],[I.exam,'إنشاء اختبار','grades','exam'],[I.file,'إضافة ملف',null],[I.note,'تسجيل ملاحظة','followup']];
+  const quick = [[I.addUser,'إضافة طالب','students','add'],[I.check,'تسجيل حضور','followup'],[I.grade,'رصد درجات','grades'],[I.exam,'إنشاء اختبار','grades','exam'],[I.file,'إضافة ملف','library'],[I.note,'تسجيل ملاحظة','followup']];
   const inner = `
   <div class="page-h"><div><h1>${new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير'}، ${esc(user.name)} 👋</h1><p>${fmtDate(today())} · ${classes.length} فصول · ${students.length} طالب</p></div></div>
   <div class="grid g4">

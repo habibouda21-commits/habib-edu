@@ -5,7 +5,7 @@
    البيانات في هذه النسخة تُحفظ على الجهاز (وضع محلي).
    مخطط قاعدة البيانات السحابية في supabase/schema.sql
    ========================================================= */
-const APP = {version:'0.4.0', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
+const APP = {version:'0.5.0', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
 
 /* ---------- Icons ---------- */
 const sv = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -157,7 +157,7 @@ const NAMES = ['أحمد خالد العتيبي','يوسف ناصر المطي�
   'سلمان راشد الخالدي','حسن عيسى الموسوي','جاسم يعقوب الرومي','مبارك فواز السبيعي','نواف عبدالرحمن البدر','إبراهيم صالح المري','تركي سامي الحمدان','ماجد ثامر العصيمي'];
 async function seed() {
   const db = {meta:{version:APP.version, schema:APP.schema, createdAt:Date.now(), mode:'local'}, settings:DEFAULT_SETTINGS(),
-    users:[], schemes:[], classes:[], students:[], daily:[], exams:[], grades:[], homework:[], notifications:[], activity:[], audit:[], notes:[]};
+    users:[], schemes:[], classes:[], students:[], daily:[], exams:[], grades:[], homework:[], notifications:[], activity:[], audit:[], notes:[], files:[], assignments:[], submissions:[], questions:[], tests:[]};
   const T = 'u_teacher', T2 = 'u_teacher2';
   db.users.push({id:'u_admin', role:'admin', username:'admin', name:'Mr. Habib Ouda – حبيب عودة', pass:await hashPass('admin', 'admin123')});
   db.users.push({id:T, role:'teacher', username:'teacher', name:'أ. حبيب عودة', pass:await hashPass('teacher', 'teacher123'), sub:{plan:'owner'}});
@@ -200,6 +200,7 @@ async function seed() {
   db.notifications.push({id:uid('n'), to:'c1', text:'تذكير: الاختبار التجريبي الأول قريبًا – راجعوا الوحدة الأولى.', at:Date.now() - 3600e3 * 5, by:T});
   db.users.push({id:'u_s1', role:'student', username:'student1', name:db.students[0].name, studentId:'s1', ownerId:T, pass:await hashPass('student1', '1234')});
   db.users.push({id:'u_s4', role:'student', username:'student2', name:db.students[3].name, studentId:'s4', ownerId:T, pass:await hashPass('student2', '1234')});
+  seedPhase4(db, T);
   db.activity.unshift({at:Date.now(), text:'تم إنشاء البيانات التجريبية للمنصة', by:'u_admin'});
   return db;
 }
@@ -219,6 +220,7 @@ async function loadDB() {
   try { DB = JSON.parse(store.get(APP.key) || 'null'); } catch { DB = null; }
   if (!DB || DB.meta?.schema !== APP.schema || !DB.users?.length) { DB = await seed(); save(); }
   DB.settings = Object.assign(DEFAULT_SETTINGS(), DB.settings || {});
+  for (const k of ['files','assignments','submissions','questions','tests']) DB[k] ||= [];
 }
 
 /* ---------- Session ---------- */
@@ -254,7 +256,7 @@ const Data = {
     const st = DB.students.find(s => s.id === user.studentId); if (!st) return null;
     const cls = DB.classes.find(c => c.id === st.classId);
     return {st, cls, exams:DB.exams.filter(e => e.classId === st.classId), grades:DB.grades.filter(g => g.studentId === st.id),
-      att:DB.daily.filter(a => a.studentId === st.id), hw:DB.homework.filter(h => h.classId === st.classId).map(h => ({id:h.id, title:h.title, due:h.due, mine:h.submissions.find(x => x.studentId === st.id) || null})),
+      att:DB.daily.filter(a => a.studentId === st.id), hw:(DB.assignments || []).filter(a => a.classId === st.classId).map(a => { const s = (DB.submissions || []).find(x => x.assignmentId === a.id && x.studentId === st.id); return {id:a.id, title:a.title, due:a.due, mine:s ? {status:s.score != null ? 'graded' : 'submitted'} : null}; }),
       notes:DB.notifications.filter(n => n.to === 'all' && n.by === st.teacherId || n.to === st.classId || n.to === st.id), pct:Data.studentPct(st.id), scheme:Data.scheme(cls)};
   },
 };
@@ -280,9 +282,9 @@ window.addEventListener('hashchange', route);
 /* ---------- Shell ---------- */
 function brand() { return `<div class="brand">${I.logo}<div class="bt"><b>HABIB <span>EDU</span></b><small>حبيب إديو</small></div></div>`; }
 const NAV = {
-  teacher:[['teacher','الرئيسية',I.home],['classes','الفصول',I.class],['students','الطلاب',I.users],['followup','المتابعة اليومية',I.list],['grades','الدرجات',I.grade],['log','سجل التعديلات',I.hist]],
-  admin:[['admin','الإدارة',I.shield],['subs','الاشتراكات',I.card],['teacher','لوحة المعلم',I.home],['classes','الفصول',I.class],['students','الطلاب',I.users],['followup','المتابعة',I.list],['grades','الدرجات',I.grade],['log','السجل',I.hist]],
-  student:[],
+  teacher:[['teacher','الرئيسية',I.home],['classes','الفصول',I.class],['students','الطلاب',I.users],['followup','المتابعة اليومية',I.list],['grades','الدرجات',I.grade],['assign','الواجبات',I.hw],['library','المكتبة',I.file],['bank','بنك الأسئلة',I.exam],['tests','الاختبارات',I.flag],['log','سجل التعديلات',I.hist]],
+  admin:[['admin','الإدارة',I.shield],['subs','الاشتراكات',I.card],['teacher','لوحة المعلم',I.home],['classes','الفصول',I.class],['students','الطلاب',I.users],['followup','المتابعة',I.list],['grades','الدرجات',I.grade],['assign','الواجبات',I.hw],['library','المكتبة',I.file],['bank','الأسئلة',I.exam],['tests','الاختبارات',I.flag],['log','السجل',I.hist]],
+  student:[['student','الرئيسية',I.home],['shw','واجباتي',I.hw],['sfiles','ملفات المادة',I.file]],
 };
 function shell(user, active, inner) {
   const roleLabel = {admin:'المدير الرئيسي', teacher:'معلم', student:'طالب'}[user.role];
