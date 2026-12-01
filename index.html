@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HABIB EDU – حبيب إديو</title>
+<meta name="description" content="مساعدك الذكي لإدارة كل طالب وكل فصل وكل درجة">
+<meta name="author" content="Mr. Habib Ouda – حبيب عودة">
+<meta name="theme-color" content="#0B1F4B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HABIB EDU">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app"><p style="padding:40px;text-align:center;font-family:Cairo,sans-serif">جاري تحميل HABIB EDU…</p></div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<!-- © Mr. Habib Ouda – حبيب عودة. جميع الحقوق محفوظة. -->
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="core.js"></script>
+<script src="cloud.js"></script>
+<script src="public.js"></script>
+<script src="teacher.js"></script>
+<script src="student.js"></script>
+<script src="admin.js"></script>
+<script>
+(async () => {
+  await loadDB(); route();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
+})();
+</script>
+</body>
+</html>
