@@ -55,8 +55,8 @@ const MAP = {
   meetings:{from:r => ({id:r.id, teacherId:r.teacher_id, classId:r.class_id, title:r.title, start:Date.parse(r.starts_at), duration:r.duration, url:r.url, provider:r.provider || '', at:Date.parse(r.created_at)}),
             to:x => ({id:x.id, teacher_id:x.teacherId, class_id:x.classId, title:x.title, starts_at:new Date(x.start).toISOString(), duration:x.duration, url:x.url, provider:x.provider, created_at:new Date(x.at).toISOString()})},
   settings:{local:'__settings', adminOnly:true, noDelete:true, noInsert:true,
-            from:r => ({id:1, subscriptionsEnabled:r.subscriptions_enabled, currency:r.currency, trialDays:r.trial_days, paymentInfo:r.payment_info, turnUrl:r.turn_url || ''}),
-            to:x => ({id:1, subscriptions_enabled:!!x.subscriptionsEnabled, currency:x.currency, trial_days:x.trialDays, payment_info:x.paymentInfo, turn_url:x.turnUrl || null})},
+            from:r => ({id:1, subscriptionsEnabled:r.subscriptions_enabled, currency:r.currency, trialDays:r.trial_days, paymentInfo:r.payment_info, turnUrl:r.turn_url || '', site:r.site || {}}),
+            to:x => ({id:1, subscriptions_enabled:!!x.subscriptionsEnabled, currency:x.currency, trial_days:x.trialDays, payment_info:x.paymentInfo, turn_url:x.turnUrl || null, site:x.site || {}})},
 };
 const PUSH_ORDER = ['settings','plans','profiles','schemes','classes','students','exams','daily','grades','notifications','questions','tests','assignments','files','submissions','posts','comments','likes','messages','meetings'];
 const localRows = t => t === 'settings' ? [{id:1, ...DB.settings}] : t === 'plans' ? DB.settings.plans : DB[MAP[t].local || t] || [];

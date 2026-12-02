@@ -33,7 +33,7 @@ PAGES.admin = {roles:['admin'], render(user) {
   ${regPanel()}
   <div class="tabs" style="margin-top:16px">${[['users','المستخدمون'],['data','البيانات والنسخ الاحتياطي'],['log','سجل النشاطات']].map(([k, t]) => `<button data-tab="${k}" class="${adminTab === k ? 'on' : ''}">${t}</button>`).join('')}</div>
   ${adminTab === 'users' ? usersTab : adminTab === 'data' ? dataTab : `<div class="card"><ul class="list">${DB.activity.slice(0, 150).map(a => `<li><span>${esc(a.text)}</span><span class="meta">${fmtTime(a.at)}</span></li>`).join('')}</ul></div>`}
-  <div class="card" style="margin-top:14px;text-align:center;border-color:var(--gold)"><b style="color:var(--navy)">HABIB EDU v${APP.version}</b><br><span class="empty">المالك والمؤسس: <b>Mr. Habib Ouda – حبيب عودة</b> · جميع الحقوق محفوظة</span></div>`;
+  <div class="card" style="margin-top:14px;text-align:center;border-color:var(--gold)"><b style="color:var(--ink)">HABIB EDU v${APP.version}</b><br><span class="empty">المالك والمؤسس: <b>Mr. Habib Ouda – حبيب عودة</b> · جميع الحقوق محفوظة</span></div>`;
   $('#app').innerHTML = shell(user, 'admin', inner);
   $$('[data-tab]').forEach(b => b.onclick = () => { adminTab = b.dataset.tab; route(); });
   bindRegPanel();
