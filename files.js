@@ -15,7 +15,7 @@ const Files = {
     return this._db;
   },
   async tx(mode, fn) { const db = await this.idb(); return new Promise((res, rej) => { const t = db.transaction('blobs', mode); const q = fn(t.objectStore('blobs')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); },
-  path(kind, teacherId, studentId) { const id = crypto.randomUUID(); return kind === 'submission' ? `${teacherId}/sub/${studentId}/${id}` : `${teacherId}/${kind === 'library' ? 'lib' : 'asg'}/${id}`; },
+  path(kind, teacherId, studentId) { const id = crypto.randomUUID(); if (kind === 'submission' || currentUser()?.role === 'student') return `${teacherId}/sub/${studentId}/${id}`; return `${teacherId}/${{library:'lib', assignment:'asg', post:'post', message:'msg'}[kind] || 'asg'}/${id}`; },
   async put(path, file) {
     if (Cloud.on) { const {error} = await Cloud.sb.storage.from('files').upload(path, file, {contentType:file.type || 'application/octet-stream', upsert:false}); if (error) throw error; return; }
     await this.tx('readwrite', s => s.put(file, path));

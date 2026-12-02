@@ -5,7 +5,7 @@
    البيانات في هذه النسخة تُحفظ على الجهاز (وضع محلي).
    مخطط قاعدة البيانات السحابية في supabase/schema.sql
    ========================================================= */
-const APP = {version:'0.5.1', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
+const APP = {version:'0.6.0', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
 
 /* ---------- Icons ---------- */
 const sv = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -158,7 +158,7 @@ const NAMES = ['أحمد خالد العتيبي','يوسف ناصر المطي�
   'سلمان راشد الخالدي','حسن عيسى الموسوي','جاسم يعقوب الرومي','مبارك فواز السبيعي','نواف عبدالرحمن البدر','إبراهيم صالح المري','تركي سامي الحمدان','ماجد ثامر العصيمي'];
 async function seed() {
   const db = {meta:{version:APP.version, schema:APP.schema, createdAt:Date.now(), mode:'local'}, settings:DEFAULT_SETTINGS(),
-    users:[], schemes:[], classes:[], students:[], daily:[], exams:[], grades:[], homework:[], notifications:[], activity:[], audit:[], notes:[], files:[], assignments:[], submissions:[], questions:[], tests:[]};
+    users:[], schemes:[], classes:[], students:[], daily:[], exams:[], grades:[], homework:[], notifications:[], activity:[], audit:[], notes:[], files:[], assignments:[], submissions:[], questions:[], tests:[], posts:[], comments:[], likes:[], messages:[], meetings:[]};
   const T = 'u_teacher', T2 = 'u_teacher2';
   db.users.push({id:'u_admin', role:'admin', username:'admin', name:'Mr. Habib Ouda – حبيب عودة', pass:await hashPass('admin', 'admin123')});
   db.users.push({id:T, role:'teacher', username:'teacher', name:'أ. حبيب عودة', pass:await hashPass('teacher', 'teacher123'), sub:{plan:'owner'}});
@@ -202,6 +202,7 @@ async function seed() {
   db.users.push({id:'u_s1', role:'student', username:'student1', name:db.students[0].name, studentId:'s1', ownerId:T, pass:await hashPass('student1', '1234')});
   db.users.push({id:'u_s4', role:'student', username:'student2', name:db.students[3].name, studentId:'s4', ownerId:T, pass:await hashPass('student2', '1234')});
   seedPhase4(db, T);
+  if (typeof seedSocial === 'function') seedSocial(db, T);
   db.activity.unshift({at:Date.now(), text:'تم إنشاء البيانات التجريبية للمنصة', by:'u_admin'});
   return db;
 }
@@ -221,7 +222,7 @@ async function loadDB() {
   try { DB = JSON.parse(store.get(APP.key) || 'null'); } catch { DB = null; }
   if (!DB || DB.meta?.schema !== APP.schema || !DB.users?.length) { DB = await seed(); save(); }
   DB.settings = Object.assign(DEFAULT_SETTINGS(), DB.settings || {});
-  for (const k of ['files','assignments','submissions','questions','tests']) DB[k] ||= [];
+  for (const k of ['files','assignments','submissions','questions','tests','posts','comments','likes','messages','meetings']) DB[k] ||= [];
 }
 
 /* ---------- Session ---------- */
