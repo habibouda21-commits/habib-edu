@@ -460,3 +460,19 @@ function seedCourses(db, T) {
     {id:'ls4', teacherId:T, courseId:'k2', ord:2, title:'حل النموذج الأول', kind:'text', url:'', body:'حل تفصيلي للنموذج الأول خطوة بخطوة.', fileId:null, free:false, at:Date.now() - 864e5}];
   db.enrollments = []; db.lessonDone = [{id:'ld1', teacherId:T, lessonId:'ls1', studentId:'s1', at:Date.now() - 864e5}]; db.joinReq = [];
 }
+
+/* ---------- القائمة العلوية: كل الخيارات ظاهرة ---------- */
+// الكمبيوتر: تلتف القائمة على سطرين · الموبايل: زر «☰ القائمة» يفتح كل الخيارات في شبكة
+const _shellN = shell;
+shell = function (user, active, inner) {
+  const h = _shellN(user, active, inner);
+  setTimeout(() => document.querySelector('.nav a.on')?.scrollIntoView({block:'nearest', inline:'center'}), 0);
+  return h.replace('<nav class="nav"><div class="in">', '<nav class="nav"><button class="navm" type="button" onclick="navSheet()" aria-label="كل الخيارات">☰<span>القائمة</span></button><div class="in">');
+};
+function navSheet() {
+  const links = [...document.querySelectorAll('.nav .in a')];
+  const o = document.createElement('div'); o.className = 'modal navsheet';
+  o.innerHTML = `<div class="mbox"><div class="nsh"><h3>كل الخيارات</h3><button class="ib" data-x aria-label="إغلاق">✕</button></div><div class="nsg">${links.map(a => a.outerHTML).join('')}</div></div>`;
+  o.onclick = e => { if (e.target === o || e.target.closest('[data-x]') || e.target.closest('a')) o.remove(); };
+  document.body.appendChild(o);
+}
