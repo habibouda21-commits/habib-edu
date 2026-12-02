@@ -430,3 +430,8 @@ a.ccard:hover{transform:translateY(-3px);border-color:var(--teal)}
 @media (max-width:860px){.learn{grid-template-columns:1fr}.lside{position:static;max-height:none}.hb{grid-template-columns:96px 1fr 40px}}
 @media (max-width:640px){.jform .fgrid2{grid-template-columns:1fr}}
 .jok .btn{display:inline-flex;gap:8px;align-items:center}.jok .btn svg{width:18px;height:18px}
+.alink{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.alink .aq img{width:120px;height:120px;border-radius:10px;background:#fff;padding:4px}
+.apply{max-width:860px}.tcard{display:flex;gap:16px;align-items:center}.tcard h1{color:var(--ink);font-size:1.4rem}
+.tav{width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--navy);color:var(--gold);display:grid;place-items:center;font-weight:800;font-size:1.4rem;flex:none;border:3px solid var(--gold)}
+.rqs{display:flex;flex-direction:column}.rq{padding:12px 0;border-bottom:1px dashed var(--line);display:flex;flex-direction:column;gap:6px}.rq:last-child{border-bottom:0}
+.rq .rh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.rq .rh b{color:var(--ink)}.rq .rd{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.88rem;color:var(--muted)}

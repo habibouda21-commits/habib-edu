@@ -27,9 +27,9 @@ Object.assign(MAP, {
     to:x => ({id:x.id, teacher_id:x.teacherId, course_id:x.courseId, student_id:x.studentId, status:x.status, created_at:new Date(x.at || Date.now()).toISOString()})},
   lesson_done:{local:'lessonDone', from:r => ({id:r.id, teacherId:r.teacher_id, lessonId:r.lesson_id, studentId:r.student_id, at:Date.parse(r.created_at)}),
     to:x => ({id:x.id, teacher_id:x.teacherId, lesson_id:x.lessonId, student_id:x.studentId, created_at:new Date(x.at || Date.now()).toISOString()})},
-  join_requests:{local:'joinReq', adminOnly:true,
-    from:r => ({id:r.id, name:r.name, phone:r.phone, parentPhone:r.parent_phone || '', grade:r.grade || '', course:r.course || '', note:r.note || '', status:r.status, studentId:r.student_id, at:Date.parse(r.created_at)}),
-    to:x => ({id:x.id, name:x.name, phone:x.phone, parent_phone:x.parentPhone || null, grade:x.grade || '', course:x.course || '', note:x.note || '', status:x.status, student_id:x.studentId || null, created_at:new Date(x.at || Date.now()).toISOString()})},
+  join_requests:{local:'joinReq',
+    from:r => ({id:r.id, name:r.name, phone:r.phone, parentPhone:r.parent_phone || '', grade:r.grade || '', course:r.course || '', note:r.note || '', status:r.status, studentId:r.student_id, teacherId:r.teacher_id || null, at:Date.parse(r.created_at)}),
+    to:x => ({id:x.id, name:x.name, phone:x.phone, parent_phone:x.parentPhone || null, grade:x.grade || '', course:x.course || '', note:x.note || '', status:x.status, student_id:x.studentId || null, teacher_id:x.teacherId || null, created_at:new Date(x.at || Date.now()).toISOString()})},
 });
 PUSH_ORDER.push('courses', 'lessons', 'enrollments', 'lesson_done', 'join_requests');
 const _loadC = loadDB;
@@ -43,7 +43,7 @@ Cloud.pull = async function () {
     const res = await Promise.all(names.map(t => sb.from(t).select('*').limit(10000).then(r => r.error ? [] : r.data)));
     names.forEach((t, i) => { const L = MAP[t].local || t; DB[L] = res[i].map(MAP[t].from); Cloud.snap[t] = new Map(DB[L].map(x => [String(x.id), JSON.stringify(MAP[t].to(x))])); });
   } else for (const k of CDB_KEYS) DB[k] ||= [];
-  try { const {data} = await sb.rpc('public_courses'); DB.pubCourses = (data || []).map(r => ({id:r.id, title:r.title, description:r.description, grade:r.grade, subject:r.subject, price:r.price, color:r.color, lessons:r.lessons, teacher:r.teacher})); } catch { DB.pubCourses = []; }
+  try { const {data} = await sb.rpc('public_courses'); DB.pubCourses = (data || []).map(r => ({id:r.id, title:r.title, description:r.description, grade:r.grade, subject:r.subject, price:r.price, color:r.color, lessons:r.lessons, teacher:r.teacher, teacherId:r.teacher_id})); } catch { DB.pubCourses = []; }
 };
 
 /* ---------- منطق الوصول (نفس قواعد قاعدة البيانات) ---------- */
@@ -84,10 +84,14 @@ NAV.teacher.splice(NAV.teacher.findIndex(n => n[0] === 'library') + 1, 0, ['cour
 NAV.admin.splice(NAV.admin.findIndex(n => n[0] === 'library') + 1, 0, ['courses', 'الدورات', I.course]);
 NAV.admin.splice(NAV.admin.findIndex(n => n[0] === 'subs') + 1, 0, ['requests', 'طلبات الانضمام', I.inbox]);
 NAV.student.splice(1, 0, ['mycourses', 'دوراتي', I.course]);
+NAV.teacher.splice(NAV.teacher.findIndex(n => n[0] === 'students') + 1, 0, ['requests', 'طلبات الانضمام', I.inbox]);
+/* طلبات المستخدم الحالي: المعلم يرى طلباته، والمدير طلباته + الطلبات العامة من الصفحة الرئيسية */
+const myReqs = user => (DB.joinReq || []).filter(r => r.teacherId === user.id || (user.role === 'admin' && !r.teacherId));
+const applyLink = user => `${location.origin + location.pathname}#apply-${user.id}`;
 const _shellC = shell;
 shell = function (user, active, inner) {
   let h = _shellC(user, active, inner);
-  const n = user.role === 'admin' ? (DB.joinReq || []).filter(r => r.status === 'new').length : 0;
+  const n = user.role !== 'student' ? myReqs(user).filter(r => r.status === 'new').length : 0;
   if (n) h = h.replace(/(<a href="#requests"[^>]*>[\s\S]*?)(<\/a>)/, `$1<span class="nbadge">${n}</span>$2`);
   const p = user.role !== 'student' ? C.mine(user).reduce((s, c) => s + C.pending(c).length, 0) : 0;
   if (p) h = h.replace(/(<a href="#courses"[^>]*>[\s\S]*?)(<\/a>)/, `$1<span class="nbadge">${p}</span>$2`);
@@ -253,30 +257,37 @@ PAGES.learn = {roles:['student', 'teacher', 'admin'], render(user, arg) {
 }};
 
 /* ---------- المدير: طلبات الانضمام من الموقع ---------- */
-PAGES.requests = {roles:['admin'], render(user) {
+PAGES.requests = {roles:['teacher', 'admin'], render(user) {
   const tab = UI.sel.rtab || 'new';
-  const all = [...DB.joinReq].sort((a, b) => b.at - a.at), list = all.filter(r => tab === 'new' ? r.status === 'new' : r.status !== 'new');
+  const all = myReqs(user).sort((a, b) => b.at - a.at), list = all.filter(r => tab === 'new' ? r.status === 'new' : r.status !== 'new');
   const row = r => { const wa = waPhone(r.phone), st = r.studentId && DB.students.find(s => s.id === r.studentId);
-    return `<tr><td><b>${esc(r.name)}</b>${r.note ? `<div class="meta">${esc(r.note)}</div>` : ''}</td>
-      <td dir="ltr" class="c">${wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener">${esc(r.phone)}</a>` : esc(r.phone)}${r.parentPhone ? `<div class="meta">ولي الأمر: ${esc(r.parentPhone)}</div>` : ''}</td>
-      <td>${esc(r.grade || '—')}${r.course ? `<div class="meta">${esc(r.course)}</div>` : ''}</td><td class="meta">${fmtTime(r.at)}</td>
-      <td>${r.status === 'new' ? `<div class="acts"><button class="btn btn-teal btn-sm" data-acc="${r.id}">قبول وإنشاء حساب</button><button class="btn btn-line btn-sm" data-rej="${r.id}">رفض</button></div>`
-        : `<span class="tag ${r.status === 'done' ? 'c-teal' : 'c-red'}">${r.status === 'done' ? 'تم القبول' : 'مرفوض'}</span>${st ? ` <a class="meta" href="#profile-${st.id}">ملف الطالب</a>` : ''} <button class="ib" data-del="${r.id}" title="حذف">${I.trash}</button>`}</td></tr>`; };
+    return `<div class="rq"><div class="rh"><b>${esc(r.name)}</b><span class="meta">${fmtTime(r.at)}</span></div>
+      <div class="rd"><span dir="ltr">📱 ${wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener">${esc(r.phone)}</a>` : esc(r.phone)}</span>${r.parentPhone ? `<span>ولي الأمر: <b dir="ltr">${esc(r.parentPhone)}</b></span>` : ''}${r.grade ? `<span>${esc(r.grade)}</span>` : ''}${r.course ? `<span>📘 ${esc(r.course)}</span>` : ''}</div>
+      ${r.note ? `<p class="meta">${esc(r.note)}</p>` : ''}
+      <div class="acts">${r.status === 'new' ? `<button class="btn btn-teal btn-sm" data-acc="${r.id}">قبول وإنشاء حساب</button><button class="btn btn-line btn-sm" data-rej="${r.id}">رفض</button>`
+        : `<span class="tag ${r.status === 'done' ? 'c-teal' : 'c-red'}">${r.status === 'done' ? 'تم القبول' : 'مرفوض'}</span>${st ? ` <a class="meta" href="#profile-${st.id}">ملف الطالب</a>` : ''} <button class="ib" data-del="${r.id}" title="حذف">${I.trash}</button>`}</div></div>`; };
   const n = all.filter(r => r.status === 'new').length;
-  const inner = `<div class="page-h"><div><h1>طلبات الانضمام</h1><p>طلبات التسجيل التي يرسلها الطلاب من الصفحة الرئيسية. عند القبول يُنشأ حساب الطالب ويظهر رابط الدخول لإرساله واتساب مباشرة.</p></div></div>
+  const link = applyLink(user), share = `سجّل في فصولي على منصة HABIB EDU من هذا الرابط:\n${link}`;
+  const inner = `<div class="page-h"><div><h1>طلبات الانضمام</h1><p>طلبات التسجيل التي يرسلها طلابك من رابطك الخاص. عند القبول يُنشأ حساب الطالب ويظهر رابط دخوله لإرساله واتساب مباشرة.</p></div></div>
+  <div class="card alink"><div class="aq" id="aqr"></div><div style="flex:1;min-width:220px"><h3>رابط التسجيل الخاص بك</h3><p class="meta">أرسله لطلابك أو ضعه في جروب الفصل. أي طالب يسجّل منه يصل طلبه إليك أنت فقط.</p>
+    <input class="inp" dir="ltr" readonly value="${esc(link)}" id="alink">
+    <div class="cta" style="margin-top:8px;flex-wrap:wrap"><button class="btn btn-teal btn-sm" id="acopy">نسخ الرابط</button><a class="btn btn-gold btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">مشاركة واتساب</a><a class="btn btn-line btn-sm" href="#apply-${user.id}" target="_blank">معاينة الصفحة</a></div></div></div>
   <div class="tabs"><button data-t="new" class="${tab === 'new' ? 'on' : ''}">جديدة (${n})</button><button data-t="old" class="${tab === 'old' ? 'on' : ''}">تمت معالجتها (${all.length - n})</button></div>
-  <div class="card">${list.length ? `<div class="tbl"><table class="t"><thead><tr><th>الاسم</th><th class="c">التواصل</th><th>الصف / الدورة</th><th>التاريخ</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`
-    : `<p class="empty">${tab === 'new' ? 'لا توجد طلبات جديدة. رابط التسجيل للطلاب هو رابط الموقع نفسه ← زر «سجّل الآن».' : 'لا يوجد.'}</p>`}</div>`;
+  <div class="card">${list.length ? `<div class="rqs">${list.map(row).join('')}</div>`
+    : `<p class="empty">${tab === 'new' ? 'لا توجد طلبات جديدة.' : 'لا يوجد.'}</p>`}</div>`;
   $('#app').innerHTML = shell(user, 'requests', inner);
   const re = () => PAGES.requests.render(user);
   $$('[data-t]').forEach(b => b.onclick = () => { UI.sel.rtab = b.dataset.t; re(); });
   $$('[data-rej]').forEach(b => b.onclick = async () => { if (!await confirmAction('رفض هذا الطلب؟')) return; const r = DB.joinReq.find(x => x.id === b.dataset.rej); r.status = 'rejected'; log(`رفض طلب انضمام ${r.name}`); save(); re(); });
   $$('[data-del]').forEach(b => b.onclick = async () => { if (!await confirmAction('حذف هذا الطلب من السجل؟')) return; DB.joinReq = DB.joinReq.filter(x => x.id !== b.dataset.del); save(); re(); });
   $$('[data-acc]').forEach(b => b.onclick = () => acceptRequest(user, DB.joinReq.find(x => x.id === b.dataset.acc)));
+  $('#acopy').onclick = async () => { try { await navigator.clipboard.writeText(link); toast('تم نسخ الرابط ✔'); } catch { $('#alink').select(); toast('انسخ الرابط من المربع'); } };
+  qrDataUrl(link, 4).then(u => { const q = $('#aqr'); if (q && u) q.innerHTML = `<img src="${u}" alt="QR">`; else q?.remove(); });
 }};
 
 async function acceptRequest(user, r) {
-  const cls = (DB.classes.some(c => c.teacherId === user.id) ? DB.classes.filter(c => c.teacherId === user.id) : DB.classes);
+  if (!guardWrite(user)) return;
+  const cls = user.role === 'admin' && !DB.classes.some(c => c.teacherId === user.id) ? DB.classes : DB.classes.filter(c => c.teacherId === user.id);
   if (!cls.length) return toast('أنشئ فصلًا أولًا من صفحة «الفصول» ثم اقبل الطلب.');
   const match = DB.courses.find(c => r.course && c.title === r.course);
   const v = await formDialog(`قبول ${r.name}`, [
@@ -286,6 +297,7 @@ async function acceptRequest(user, r) {
   ], 'قبول وإنشاء الحساب');
   if (!v) return;
   const cl = DB.classes.find(c => c.id === v.classId);
+  if (user.role === 'teacher' && !checkLimit(user, 'students')) return;
   const used = new Set(DB.students.filter(s => s.teacherId === cl.teacherId).map(s => s.schoolNo));
   let no; do { no = '9' + String(Math.floor(Math.random() * 1e6)).padStart(6, '0'); } while (used.has(no));
   const s = {id:uid('s'), teacherId:cl.teacherId, classId:cl.id, name:v.name, schoolNo:no, phone:r.phone, note:[r.parentPhone && 'ولي الأمر: ' + r.parentPhone, r.note].filter(Boolean).join(' · ')};
@@ -321,11 +333,20 @@ PAGES.landing.render = function () {
     else ins(`<section class="ls alt" id="s-courses"><div class="lw"><h2>الدورات المتاحة</h2><p class="sub">دورات منظمة بدروس فيديو وشرح مكتوب وملفات – وتتابع تقدمك درسًا بدرس</p>${grid}</div></section>`, ['subjects', 'why']);
   }
   if (on) {
-    const grades = lines(X.grades);
-    ins(`<section class="ls" id="s-join"><div class="lw"><h2>سجّل الآن</h2><p class="sub">اترك بياناتك وسيتواصل معك المعلم ويرسل لك رابط دخولك الشخصي على واتساب</p>
-      <form class="card jform" id="jform" novalidate>
+    ins(`<section class="ls" id="s-join"><div class="lw"><h2>سجّل الآن</h2><p class="sub">اترك بياناتك وسيتواصل معك المعلم ويرسل لك رابط دخولك الشخصي على واتساب</p>${joinFormHtml(pc)}</div></section>`, ['plans', 'courses', 'subjects', 'why']);
+    const nav = $('.lnav nav'); if (nav && !nav.querySelector('[data-go=join]')) { const b = document.createElement('button'); b.dataset.go = 'join'; b.textContent = 'سجّل الآن'; b.onclick = () => after('join').scrollIntoView({behavior:'smooth'}); nav.insertBefore(b, nav.querySelector('[data-go=faq]')); }
+    const cta = $('.hero2 .cta'); if (cta) { const b = document.createElement('button'); b.className = 'btn btn-teal'; b.textContent = '✍️ سجّل الآن'; b.onclick = () => after('join').scrollIntoView({behavior:'smooth'}); cta.prepend(b); }
+    $$('[data-jc]').forEach(b => b.onclick = () => { const s = $('#jf_course'); if (s) s.value = b.dataset.jc; after('join').scrollIntoView({behavior:'smooth'}); setTimeout(() => $('#jf_name').focus(), 500); });
+    bindJoinForm(null, pc);
+  }
+};
+
+/* نموذج التسجيل (مشترك بين الصفحة الرئيسية وصفحة المعلم) */
+function joinFormHtml(pc) {
+  const grades = lines(SITE().grades);
+  return `<form class="card jform" id="jform" novalidate>
         <div class="fgrid2"><div><label class="fl" for="jf_name">اسم الطالب الثلاثي *</label><input class="inp" id="jf_name" maxlength="80" required autocomplete="name"></div>
-        <div><label class="fl" for="jf_phone">رقم واتساب الطالب *</label><input class="inp" id="jf_phone" dir="ltr" inputmode="tel" maxlength="20" placeholder="مثال: 9xxxxxxx" required></div>
+        <div><label class="fl" for="jf_phone">رقم واتساب الطالب *</label><input class="inp" id="jf_phone" dir="ltr" inputmode="tel" maxlength="20" placeholder="9xxxxxxx" required></div>
         <div><label class="fl" for="jf_parent">رقم ولي الأمر</label><input class="inp" id="jf_parent" dir="ltr" inputmode="tel" maxlength="20"></div>
         <div><label class="fl" for="jf_grade">الصف</label><select class="inp" id="jf_grade"><option value="">— اختر —</option>${grades.map(g => `<option>${esc(g)}</option>`).join('')}</select></div></div>
         ${pc.length ? `<label class="fl" for="jf_course">الدورة المطلوبة</label><select class="inp" id="jf_course"><option value="">— غير محدد —</option>${pc.map(c => `<option>${esc(c.title)}</option>`).join('')}</select>` : ''}
@@ -333,27 +354,48 @@ PAGES.landing.render = function () {
         <div id="jferr" class="err hidden"></div>
         <div class="cta" style="margin-top:14px"><button class="btn btn-gold" type="submit">إرسال طلب التسجيل</button></div>
         <p class="meta" style="margin-top:8px">بإرسال الطلب أنت توافق على <a href="#privacy">سياسة الخصوصية</a>. لن نستخدم رقمك إلا للتواصل بخصوص التسجيل.</p>
-      </form></div></section>`, ['plans', 'courses', 'subjects', 'why']);
-    const nav = $('.lnav nav'); if (nav && !nav.querySelector('[data-go=join]')) { const b = document.createElement('button'); b.dataset.go = 'join'; b.textContent = 'سجّل الآن'; b.onclick = () => after('join').scrollIntoView({behavior:'smooth'}); nav.insertBefore(b, nav.querySelector('[data-go=faq]')); }
-    const cta = $('.hero2 .cta'); if (cta) { const b = document.createElement('button'); b.className = 'btn btn-teal'; b.textContent = '✍️ سجّل الآن'; b.onclick = () => after('join').scrollIntoView({behavior:'smooth'}); cta.prepend(b); }
-    $$('[data-jc]').forEach(b => b.onclick = () => { const s = $('#jf_course'); if (s) s.value = b.dataset.jc; after('join').scrollIntoView({behavior:'smooth'}); setTimeout(() => $('#jf_name').focus(), 500); });
-    $('#jform').onsubmit = async e => {
-      e.preventDefault();
-      const val = id => ($('#' + id)?.value || '').trim(), digits = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+ ]/g, '');
-      const rec = {name:val('jf_name').replace(/\s+/g, ' '), phone:digits(val('jf_phone')), parent_phone:digits(val('jf_parent')), grade:val('jf_grade'), course:val('jf_course'), note:val('jf_note')};
-      const err = m => { $('#jferr').textContent = m; $('#jferr').classList.remove('hidden'); };
-      if (rec.name.length < 3) return err('اكتب اسم الطالب.');
-      if (!/^[0-9+ ]{8,20}$/.test(rec.phone)) return err('اكتب رقم واتساب صحيحًا (8 أرقام على الأقل).');
-      if (rec.parent_phone && !/^[0-9+ ]{8,20}$/.test(rec.parent_phone)) return err('رقم ولي الأمر غير صحيح.');
-      const btn = e.target.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'جاري الإرسال…';
-      try {
-        if (Cloud.on) { const {error} = await Cloud.sb.from('join_requests').insert(rec); if (error) throw error; }
-        else { if (DB.joinReq.some(r => r.phone === rec.phone && r.status === 'new')) throw new Error('تم استلام طلبك بالفعل، وسنتواصل معك قريبًا'); DB.joinReq.push({id:uid('jr'), name:rec.name, phone:rec.phone, parentPhone:rec.parent_phone, grade:rec.grade, course:rec.course, note:rec.note, status:'new', studentId:null, at:Date.now()}); save(); }
-        e.target.outerHTML = `<div class="card jform jok"><div class="okc">✓</div><h3>تم استلام طلبك بنجاح</h3><p class="meta">سيتواصل معك المعلم على واتساب ويرسل لك رابط دخولك الشخصي. افتحه مرة واحدة فتبقى مسجّلًا.</p>${wa ? `<a class="btn btn-line btn-sm" style="margin-top:10px" href="${esc(wa)}" target="_blank" rel="noopener">${I.wa} تواصل معنا الآن</a>` : ''}</div>`;
-      } catch (x) { btn.disabled = false; btn.textContent = 'إرسال طلب التسجيل'; const m = x?.message || ''; err(/تم استلام|كثيرة/.test(m) ? m : 'تعذّر الإرسال، تأكد من الاتصال وحاول مرة أخرى.'); }
-    };
-  }
-};
+      </form>`;
+}
+/* teacherId: المعلم صاحب الرابط · بدونه: الطلب يذهب لمعلم الدورة المختارة، أو لإدارة الأكاديمية */
+function bindJoinForm(teacherId, pc) {
+  const wa = waLink();
+  $('#jform').onsubmit = async e => {
+    e.preventDefault();
+    const val = id => ($('#' + id)?.value || '').trim(), digits = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+ ]/g, '');
+    const rec = {name:val('jf_name').replace(/\s+/g, ' '), phone:digits(val('jf_phone')), parent_phone:digits(val('jf_parent')), grade:val('jf_grade'), course:val('jf_course'), note:val('jf_note')};
+    rec.teacher_id = teacherId || pc.find(c => c.title === rec.course)?.teacherId || null;
+    const err = m => { $('#jferr').textContent = m; $('#jferr').classList.remove('hidden'); };
+    if (rec.name.length < 3) return err('اكتب اسم الطالب.');
+    if (!/^[0-9+ ]{8,20}$/.test(rec.phone)) return err('اكتب رقم واتساب صحيحًا (8 أرقام على الأقل).');
+    if (rec.parent_phone && !/^[0-9+ ]{8,20}$/.test(rec.parent_phone)) return err('رقم ولي الأمر غير صحيح.');
+    const btn = e.target.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'جاري الإرسال…';
+    try {
+      if (Cloud.on) { const {error} = await Cloud.sb.from('join_requests').insert(rec); if (error) throw error; }
+      else { if (DB.joinReq.some(r => r.phone === rec.phone && r.status === 'new' && (r.teacherId || null) === rec.teacher_id)) throw new Error('تم استلام طلبك بالفعل، وسنتواصل معك قريبًا'); DB.joinReq.push({id:uid('jr'), name:rec.name, phone:rec.phone, parentPhone:rec.parent_phone, grade:rec.grade, course:rec.course, note:rec.note, status:'new', studentId:null, teacherId:rec.teacher_id, at:Date.now()}); save(); }
+      e.target.outerHTML = `<div class="card jform jok"><div class="okc">✓</div><h3>تم استلام طلبك بنجاح</h3><p class="meta">سيتواصل معك المعلم على واتساب ويرسل لك رابط دخولك الشخصي. افتحه مرة واحدة فتبقى مسجّلًا.</p>${wa && !teacherId ? `<a class="btn btn-line btn-sm" style="margin-top:10px" href="${esc(wa)}" target="_blank" rel="noopener">${I.wa} تواصل معنا الآن</a>` : ''}</div>`;
+    } catch (x) { btn.disabled = false; btn.textContent = 'إرسال طلب التسجيل'; const m = x?.message || ''; err(/تم استلام|كثيرة|غير صالح/.test(m) ? m : 'تعذّر الإرسال، تأكد من الاتصال وحاول مرة أخرى.'); }
+  };
+}
+
+/* صفحة التسجيل الخاصة بكل معلم: #apply-<معرّف المعلم> */
+PAGES.apply = {render(user, tid) {
+  const head = `<header class="lnav"><div class="lw">${brand()}<div class="la">${themeBtn()}<button class="btn btn-line btn-sm" onclick="go('')">الرئيسية</button></div></div></header>`;
+  $('#app').innerHTML = `${head}<main class="wrap"><div class="spin"></div></main>`;
+  (async () => {
+    let t = null, pc = [];
+    try {
+      if (Cloud.on) { const {data} = await Cloud.sb.rpc('public_teacher', {t:tid}); t = data && data[0]; pc = (DB.pubCourses || []).filter(c => c.teacherId === tid); }
+      else { const u = DB.users.find(x => x.id === tid && (x.role === 'teacher' || x.role === 'admin') && !x.disabled); if (u) t = {id:u.id, name:u.name, subject:u.subject || '', school:u.school || '', avatar:u.avatar || null}; pc = pubCourses().filter(c => c.teacherId === tid); }
+    } catch {}
+    if (!t) { $('#app').innerHTML = `${head}<main class="wrap"><div class="card" style="text-align:center"><h2>رابط التسجيل غير صالح</h2><p class="meta">تأكد من الرابط مع معلمك.</p></div></main>`; return; }
+    $('#app').innerHTML = `${head}<main class="wrap apply">
+      <div class="card tcard">${t.avatar ? `<img class="tav" src="${esc(t.avatar)}" alt="">` : `<div class="tav">${esc(initials(t.name))}</div>`}<div><span class="meta">التسجيل لدى</span><h1>${esc(t.name)}</h1><p class="meta">${esc([t.subject, t.school].filter(Boolean).join(' · '))}</p></div></div>
+      ${pc.length ? `<h3 class="sh" style="margin-top:18px">الدورات المتاحة</h3><div class="cgrid">${pc.map(c => `<div class="ccard"><div class="cover" style="${C.cover(c)}">${I.course}<b>${esc(c.title)}</b><span>${esc([c.grade, c.subject].filter(Boolean).join(' · '))}</span></div><div class="cb"><p class="meta">${c.lessons} درس${c.price ? ' · <b class="price">' + esc(c.price) + '</b>' : ''}</p></div></div>`).join('')}</div>` : ''}
+      <h3 class="sh" style="margin-top:18px">بيانات التسجيل</h3>${joinFormHtml(pc)}</main>`;
+    bindJoinForm(tid, pc);
+    document.title = `التسجيل لدى ${t.name} – HABIB EDU`;
+  })();
+}};
 const _siteC = PAGES.site.render;
 PAGES.site.render = function (user) {
   _siteC.apply(this, arguments);
