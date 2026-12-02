@@ -30,11 +30,13 @@ PAGES.admin = {roles:['admin'], render(user) {
   const inner = `
   <div class="page-h"><div><h1>لوحة الإدارة</h1><p>المدير الرئيسي · كامل الصلاحيات</p></div></div>
   <div class="grid g4">${statCard(I.teacher,'c-navy',teachers.length,'معلمون')}${statCard(I.student,'c-teal',DB.students.length,'ملفات طلاب')}${statCard(I.users,'c-gold',DB.users.filter(u => u.role === 'student').length,'حسابات طلاب')}${statCard(I.card,DB.settings.subscriptionsEnabled ? 'c-teal' : 'c-red',DB.settings.subscriptionsEnabled ? 'مفتوح' : 'مغلق','الاشتراك للمعلمين')}</div>
+  ${regPanel()}
   <div class="tabs" style="margin-top:16px">${[['users','المستخدمون'],['data','البيانات والنسخ الاحتياطي'],['log','سجل النشاطات']].map(([k, t]) => `<button data-tab="${k}" class="${adminTab === k ? 'on' : ''}">${t}</button>`).join('')}</div>
   ${adminTab === 'users' ? usersTab : adminTab === 'data' ? dataTab : `<div class="card"><ul class="list">${DB.activity.slice(0, 150).map(a => `<li><span>${esc(a.text)}</span><span class="meta">${fmtTime(a.at)}</span></li>`).join('')}</ul></div>`}
   <div class="card" style="margin-top:14px;text-align:center;border-color:var(--gold)"><b style="color:var(--navy)">HABIB EDU v${APP.version}</b><br><span class="empty">المالك والمؤسس: <b>Mr. Habib Ouda – حبيب عودة</b> · جميع الحقوق محفوظة</span></div>`;
   $('#app').innerHTML = shell(user, 'admin', inner);
   $$('[data-tab]').forEach(b => b.onclick = () => { adminTab = b.dataset.tab; route(); });
+  bindRegPanel();
   if (adminTab === 'users') {
     $('#ar').onchange = () => { const s = $('#ar').value === 'student'; $('#anw').classList.toggle('hidden', s); $('#asw').classList.toggle('hidden', !s); };
     $('#af').onsubmit = async e => {
@@ -77,6 +79,35 @@ function purgeTeacher(tid) {
   DB.schemes = DB.schemes.filter(s => s.teacherId !== tid); DB.users = DB.users.filter(u => u.ownerId !== tid);
 }
 
+/* =================== التسجيل وطلبات المعلمين =================== */
+const pendingTeachers = () => DB.users.filter(u => u.role === 'teacher' && u.approved === false);
+function regPanel() {
+  const S = DB.settings, P = pendingTeachers();
+  return `<div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>تسجيل المعلمين الجدد</h3>
+      <p style="margin:6px 0">الحالة الآن: <span class="tag ${S.subscriptionsEnabled ? 'c-teal' : 'c-red'}">${S.subscriptionsEnabled ? 'مفتوح – يبدأ المعلم مباشرة بتجربة ' + S.trialDays + ' يومًا' : 'مغلق – أي تسجيل جديد ينتظر موافقتك'}</span></p>
+      <button class="btn ${S.subscriptionsEnabled ? 'btn-red' : 'btn-teal'}" id="regtg">${S.subscriptionsEnabled ? 'قفل التسجيل' : 'فتح التسجيل'}</button>
+      <a class="btn btn-line" href="#subs">إعدادات الباقات والدفع</a></div>
+    <div class="card"><h3>طلبات التسجيل <span class="c">${P.length}</span></h3>
+      ${P.length ? `<ul class="list">${P.map(t => `<li><div>${esc(t.name)}<div class="meta" dir="ltr" style="text-align:right">${esc(t.username || '')}</div></div><span style="white-space:nowrap"><button class="btn btn-teal btn-sm" data-ok="${t.id}">قبول</button> <button class="btn btn-red btn-sm" data-no="${t.id}">رفض</button></span></li>`).join('')}</ul>` : '<p class="empty">لا توجد طلبات جديدة.</p>'}</div></div>`;
+}
+function bindRegPanel() {
+  const S = DB.settings;
+  $('#regtg').onclick = async () => {
+    const open = !S.subscriptionsEnabled;
+    if (!await confirmAction(open ? 'فتح التسجيل؟ سيظهر زر «اشترك كمعلم» في الصفحة الرئيسية ويبدأ أي معلم جديد بتجربة مجانية مباشرة.' : 'قفل التسجيل؟ أي معلم يسجّل بعد الآن سينتظر موافقتك.')) return;
+    S.subscriptionsEnabled = open; log(`${open ? 'فتح' : 'قفل'} تسجيل المعلمين`); save(); toast(open ? 'تم فتح التسجيل ✔' : 'تم قفل التسجيل ✔'); route();
+  };
+  $$('[data-ok]').forEach(b => b.onclick = async () => {
+    const t = DB.users.find(u => u.id === b.dataset.ok); if (!await confirmAction(`قبول «${t.name}» وبدء تجربة مجانية ${S.trialDays} يومًا؟`)) return;
+    t.approved = true; t.disabled = false; t.sub = {plan:'trial', until:isoDate(addDays(S.trialDays))}; log(`قبول تسجيل المعلم ${t.name}`); save(); toast('تم القبول ✔'); route();
+  });
+  $$('[data-no]').forEach(b => b.onclick = async () => {
+    const t = DB.users.find(u => u.id === b.dataset.no); if (!await confirmAction(`رفض «${t.name}»؟ سيبقى حسابه موقوفًا ولن يستطيع استخدام المنصة.`)) return;
+    t.approved = true; t.disabled = true; log(`رفض تسجيل المعلم ${t.name}`); save(); toast('تم الرفض'); route();
+  });
+}
+
 /* =================== Subscriptions =================== */
 PAGES.subs = {roles:['admin'], render(user) {
   const S = DB.settings;
@@ -99,7 +130,7 @@ PAGES.subs = {roles:['admin'], render(user) {
   <div class="card" style="margin-top:14px"><h3>المعلمون واشتراكاتهم</h3><div class="tbl"><table class="t"><thead><tr><th>المعلم</th><th>الباقة</th><th>الحالة</th><th class="c">فصول / طلاب</th><th></th></tr></thead><tbody>
     ${teachers.map(t => { const st = subStatus(t), p = planOf(t); const nc = DB.classes.filter(c => c.teacherId === t.id).length, ns = DB.students.filter(s => s.teacherId === t.id).length;
       return `<tr><td>${esc(t.name)}<div class="meta" dir="ltr" style="text-align:right">${esc(t.username)}</div></td><td>${esc(p.name)}</td>
-      <td>${st.owner ? '<span class="tag c-gold">مجاني دائم</span>' : st.active ? `<span class="tag c-teal">فعّال حتى ${fmtDateY(st.until)}</span>` : `<span class="tag c-red">${esc(st.reason)}</span>`}</td>
+      <td>${t.approved === false ? '<span class="tag c-amber">بانتظار الموافقة</span>' : st.owner ? '<span class="tag c-gold">مجاني دائم</span>' : st.active ? `<span class="tag c-teal">فعّال حتى ${fmtDateY(st.until)}</span>` : `<span class="tag c-red">${esc(st.reason)}</span>`}</td>
       <td class="c">${nc} / ${ns}</td><td style="white-space:nowrap"><button class="btn btn-teal btn-sm" data-act="${t.id}">تفعيل / تجديد</button> <button class="btn btn-line btn-sm" data-own="${t.id}">${st.owner ? 'إلغاء المجاني' : 'مجاني دائم'}</button> <button class="btn ${t.disabled ? 'btn-line' : 'btn-red'} btn-sm" data-dis="${t.id}">${t.disabled ? 'إلغاء الإيقاف' : 'إيقاف'}</button></td></tr>`; }).join('')}
   </tbody></table></div>
   <p class="empty">الدفع الإلكتروني المباشر غير مفعّل بعد؛ حاليًا يدفع المعلم بالطريقة التي تحددها أعلاه ثم تضغط «تفعيل / تجديد». عند انتهاء الاشتراك يستطيع المعلم عرض بياناته فقط بدون تعديل، ولا تُحذف بياناته.</p></div>`;
@@ -118,8 +149,8 @@ PAGES.subs = {roles:['admin'], render(user) {
       {k:'days', label:'أو أيام إضافية', type:'number', value:0, attrs:'min="0" max="365"'},
     ], 'تفعيل');
     if (!v) return; const d = new Date(base); d.setMonth(d.getMonth() + (+v.months || 0)); d.setDate(d.getDate() + (+v.days || 0));
-    t.sub = {plan:v.plan, until:isoDate(d)}; t.disabled = false; log(`تفعيل اشتراك ${t.name}: ${S.plans.find(p => p.id === v.plan).name} حتى ${t.sub.until}`); save(); toast('تم التفعيل ✔'); route();
+    t.sub = {plan:v.plan, until:isoDate(d)}; t.disabled = false; t.approved = true; log(`تفعيل اشتراك ${t.name}: ${S.plans.find(p => p.id === v.plan).name} حتى ${t.sub.until}`); save(); toast('تم التفعيل ✔'); route();
   });
   $$('[data-own]').forEach(b => b.onclick = () => { const t = DB.users.find(u => u.id === b.dataset.own); if (t.sub?.plan === 'owner') t.sub = {plan:'trial', until:isoDate(addDays(S.trialDays))}; else t.sub = {plan:'owner'}; log(`تغيير باقة ${t.name} إلى ${planOf(t).name}`); save(); route(); });
-  $$('[data-dis]').forEach(b => b.onclick = () => { const t = DB.users.find(u => u.id === b.dataset.dis); t.disabled = !t.disabled; log(`${t.disabled ? 'إيقاف' : 'إلغاء إيقاف'} حساب ${t.name}`); save(); route(); });
+  $$('[data-dis]').forEach(b => b.onclick = () => { const t = DB.users.find(u => u.id === b.dataset.dis); t.disabled = !t.disabled; if (!t.disabled) t.approved = true; log(`${t.disabled ? 'إيقاف' : 'إلغاء إيقاف'} حساب ${t.name}`); save(); route(); });
 }};

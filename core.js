@@ -5,7 +5,7 @@
    البيانات في هذه النسخة تُحفظ على الجهاز (وضع محلي).
    مخطط قاعدة البيانات السحابية في supabase/schema.sql
    ========================================================= */
-const APP = {version:'0.5.0', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
+const APP = {version:'0.5.1', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
 
 /* ---------- Icons ---------- */
 const sv = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -132,6 +132,7 @@ function subStatus(user) {
   if (!user || user.role === 'admin') return {active:true, owner:true};
   if (user.role === 'student') { const t = DB.users.find(u => u.id === user.ownerId); return t ? subStatus(t) : {active:true}; }
   const s = user.sub || {}; if (s.plan === 'owner') return {active:true, owner:true};
+  if (user.approved === false) return {active:false, reason:'حسابك بانتظار موافقة الإدارة'};
   if (user.disabled) return {active:false, reason:'الحساب موقوف من الإدارة'};
   if (!s.until) return {active:false, reason:'لا يوجد اشتراك فعّال'};
   const left = Math.ceil((new Date(s.until + 'T23:59:59') - new Date()) / 864e5);
