@@ -5,7 +5,7 @@
    ========================================================= */
 I.user = sv('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>');
 I.cam = sv('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>');
-NAV.teacher.push(['profile','ملفي الشخصي',I.user]); NAV.admin.push(['profile','ملفي',I.user]); NAV.student.push(['profile','ملفي',I.user]);
+NAV.teacher.push(['me','ملفي الشخصي',I.user]); NAV.admin.push(['me','ملفي',I.user]); NAV.student.push(['me','ملفي',I.user]);
 
 /* صورة أي مستخدم (أو الحروف الأولى من اسمه) */
 const PROF = {teacherCard:null};
@@ -21,7 +21,7 @@ function avInner(src, name) { return src ? `<img src="${esc(src)}" alt="">` : es
 /* الصورة في الشريط العلوي → رابط للملف الشخصي */
 const _shellP = shell;
 shell = function (user, active, inner) {
-  return _shellP(user, active, inner).replace(/<div class="avatar">([^<]*)<\/div>/, () => `<a href="#profile" class="avatar" title="ملفي الشخصي">${avInner(user.avatar, user.name)}</a>`);
+  return _shellP(user, active, inner).replace(/<div class="avatar">([^<]*)<\/div>/, () => `<a href="#me" class="avatar" title="ملفي الشخصي">${avInner(user.avatar, user.name)}</a>`);
 };
 
 /* تصغير الصورة إلى 192×192 (قص من المنتصف) */
@@ -57,7 +57,7 @@ async function changePassword(user, cur, nw) {
   }
 }
 
-PAGES.profile = {roles:['teacher','admin','student'], render(user) {
+PAGES.me = {roles:['teacher','admin','student'], render(user) {
   const stu = user.role === 'student'; const st = stu ? DB.students.find(s => s.id === user.studentId) : null;
   const cls = st ? DB.classes.find(c => c.id === st.classId) : null;
   const sub = user.role === 'teacher' ? subStatus(user) : null;
@@ -89,7 +89,7 @@ PAGES.profile = {roles:['teacher','admin','student'], render(user) {
       ${sub ? `<h3 style="margin-top:18px">اشتراكي</h3><p>${sub.owner ? '<span class="tag c-gold">مجاني دائم</span>' : sub.active ? `<span class="tag c-teal">فعّال حتى ${fmtDateY(sub.until)}</span> · باقة «${esc(planOf(user).name)}»` : `<span class="tag c-red">${esc(sub.reason)}</span>`}</p>` : ''}
     </div>
   </div>`;
-  $('#app').innerHTML = shell(user, 'profile', inner);
+  $('#app').innerHTML = shell(user, 'me', inner);
   if (Cloud.on && !stu) Cloud.sb.auth.getSession().then(({data}) => { const e = data?.session?.user?.email; if (e && $('#pfe')) $('#pfe').value = e; });
   $('#pfimg').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
