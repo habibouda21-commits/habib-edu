@@ -122,6 +122,7 @@ PAGES.subs = {roles:['admin'], render(user) {
       <label class="fl"><input type="checkbox" id="sen" ${S.subscriptionsEnabled ? 'checked' : ''}> فتح التسجيل للمعلمين وإظهار الباقات في الصفحة الرئيسية</label>
       <div class="fgrid2"><div><label class="fl">العملة</label><input class="inp" id="scur" value="${esc(S.currency)}"></div><div><label class="fl">أيام التجربة المجانية</label><input class="inp" id="strial" type="number" min="0" max="90" value="${S.trialDays}"></div></div>
       <label class="fl">طريقة الدفع / التواصل (تظهر للمعلم عند انتهاء الاشتراك)</label><textarea class="inp" id="spay" rows="2">${esc(S.paymentInfo)}</textarea>
+      <label class="fl">رابط خادم TURN للحصص المباشرة (اختياري)</label><input class="inp" id="sturn" dir="ltr" placeholder="https://xxxx.metered.live/api/v1/turn/credentials?apiKey=..." value="${esc(S.turnUrl || '')}"><p class="meta">يحسّن الاتصال عبر شبكات الموبايل. احصل عليه مجانًا (20 جيجابايت شهريًا) من metered.ca ← Open Relay.</p>
       <button class="btn btn-teal" id="ssave" style="margin-top:10px">حفظ الإعدادات</button></div>
     <div class="card"><h3>الباقات</h3><div class="tbl"><table class="t"><thead><tr><th>الباقة</th><th class="c">السعر</th><th class="c">فصول</th><th class="c">طلاب</th><th class="c">ظاهرة</th></tr></thead><tbody>
       ${S.plans.map((p, i) => `<tr><td><input class="inp" data-p="${i}" data-f="name" value="${esc(p.name)}"></td><td class="c"><input class="ginp" data-p="${i}" data-f="price" value="${p.price}"></td><td class="c"><input class="ginp" data-p="${i}" data-f="maxClasses" value="${p.maxClasses}"></td><td class="c"><input class="ginp" data-p="${i}" data-f="maxStudents" value="${p.maxStudents}"></td><td class="c"><input type="checkbox" data-p="${i}" data-f="public" ${p.public ? 'checked' : ''} ${p.id === 'trial' ? 'disabled' : ''}></td></tr>`).join('')}
@@ -135,7 +136,7 @@ PAGES.subs = {roles:['admin'], render(user) {
   </tbody></table></div>
   <p class="empty">الدفع الإلكتروني المباشر غير مفعّل بعد؛ حاليًا يدفع المعلم بالطريقة التي تحددها أعلاه ثم تضغط «تفعيل / تجديد». عند انتهاء الاشتراك يستطيع المعلم عرض بياناته فقط بدون تعديل، ولا تُحذف بياناته.</p></div>`;
   $('#app').innerHTML = shell(user, 'subs', inner);
-  $('#ssave').onclick = () => { S.subscriptionsEnabled = $('#sen').checked; S.currency = $('#scur').value.trim() || 'د.ك'; S.trialDays = Math.max(0, Math.min(90, +$('#strial').value || 0)); S.paymentInfo = $('#spay').value.trim(); log(`تعديل إعدادات الاشتراك (${S.subscriptionsEnabled ? 'مفتوح' : 'مغلق'})`); save(); toast('تم الحفظ ✔'); route(); };
+  $('#ssave').onclick = () => { S.subscriptionsEnabled = $('#sen').checked; S.currency = $('#scur').value.trim() || 'د.ك'; S.trialDays = Math.max(0, Math.min(90, +$('#strial').value || 0)); S.paymentInfo = $('#spay').value.trim(); S.turnUrl = $('#sturn').value.trim(); log(`تعديل إعدادات الاشتراك (${S.subscriptionsEnabled ? 'مفتوح' : 'مغلق'})`); save(); toast('تم الحفظ ✔'); route(); };
   $('#psave').onclick = () => {
     $$('[data-p]').forEach(i => { const p = S.plans[i.dataset.p], f = i.dataset.f; p[f] = f === 'public' ? i.checked : f === 'name' ? (i.value.trim() || p[f]) : Math.max(0, num(i.value) ?? p[f]); });
     log('تعديل الباقات'); save(); toast('تم حفظ الباقات ✔'); route();

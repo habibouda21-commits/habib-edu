@@ -29,8 +29,8 @@ const MAP = {
   notifications:{local:'notifications', from:r => ({id:r.id, to:r.target, text:r.text, at:Date.parse(r.created_at), by:r.teacher_id}),
             to:x => ({id:x.id, teacher_id:x.by, target:x.to, text:x.text})},
   profiles:{local:'users', adminOnly:true, noInsert:true, noDelete:true,
-            from:r => ({id:r.id, role:r.role, name:r.full_name, username:r.username || '', sub:{plan:r.plan, until:r.sub_until}, disabled:r.disabled, approved:r.approved !== false, studentId:r.student_id, ownerId:r.owner_id}),
-            to:x => ({id:x.id, role:x.role, full_name:x.name, username:x.username || null, plan:x.sub?.plan || 'trial', sub_until:x.sub?.until || null, disabled:!!x.disabled, approved:x.approved !== false, student_id:x.studentId || null, owner_id:x.ownerId || null})},
+            from:r => ({id:r.id, role:r.role, name:r.full_name, username:r.username || '', sub:{plan:r.plan, until:r.sub_until}, disabled:r.disabled, approved:r.approved !== false, avatar:r.avatar || null, school:r.school || '', subject:r.subject || '', studentId:r.student_id, ownerId:r.owner_id}),
+            to:x => ({id:x.id, role:x.role, full_name:x.name, username:x.username || null, plan:x.sub?.plan || 'trial', sub_until:x.sub?.until || null, disabled:!!x.disabled, approved:x.approved !== false, avatar:x.avatar || null, school:x.school || null, subject:x.subject || null, student_id:x.studentId || null, owner_id:x.ownerId || null})},
   plans:   {local:'__plans', adminOnly:true, noDelete:true,
             from:r => ({id:r.id, name:r.name, price:+r.price, maxClasses:r.max_classes, maxStudents:r.max_students, public:r.is_public}),
             to:x => ({id:x.id, name:x.name, price:x.price, max_classes:x.maxClasses, max_students:x.maxStudents, is_public:!!x.public})},
@@ -55,8 +55,8 @@ const MAP = {
   meetings:{from:r => ({id:r.id, teacherId:r.teacher_id, classId:r.class_id, title:r.title, start:Date.parse(r.starts_at), duration:r.duration, url:r.url, provider:r.provider || '', at:Date.parse(r.created_at)}),
             to:x => ({id:x.id, teacher_id:x.teacherId, class_id:x.classId, title:x.title, starts_at:new Date(x.start).toISOString(), duration:x.duration, url:x.url, provider:x.provider, created_at:new Date(x.at).toISOString()})},
   settings:{local:'__settings', adminOnly:true, noDelete:true, noInsert:true,
-            from:r => ({id:1, subscriptionsEnabled:r.subscriptions_enabled, currency:r.currency, trialDays:r.trial_days, paymentInfo:r.payment_info}),
-            to:x => ({id:1, subscriptions_enabled:!!x.subscriptionsEnabled, currency:x.currency, trial_days:x.trialDays, payment_info:x.paymentInfo})},
+            from:r => ({id:1, subscriptionsEnabled:r.subscriptions_enabled, currency:r.currency, trialDays:r.trial_days, paymentInfo:r.payment_info, turnUrl:r.turn_url || ''}),
+            to:x => ({id:1, subscriptions_enabled:!!x.subscriptionsEnabled, currency:x.currency, trial_days:x.trialDays, payment_info:x.paymentInfo, turn_url:x.turnUrl || null})},
 };
 const PUSH_ORDER = ['settings','plans','profiles','schemes','classes','students','exams','daily','grades','notifications','questions','tests','assignments','files','submissions','posts','comments','likes','messages','meetings'];
 const localRows = t => t === 'settings' ? [{id:1, ...DB.settings}] : t === 'plans' ? DB.settings.plans : DB[MAP[t].local || t] || [];

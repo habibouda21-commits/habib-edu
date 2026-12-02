@@ -112,12 +112,12 @@ PAGES.stream = {roles:['teacher','admin','student'], render(user) {
   const likes = p => DB.likes.filter(l => l.postId === p.id), comms = p => DB.comments.filter(x => x.postId === p.id).sort((a, b) => a.at - b.at);
   const card = p => { const L = likes(p), liked = L.some(l => l.userId === user.id), C = comms(p);
     return `<div class="card post ${p.kind === 'announce' ? 'ann' : ''}" data-p="${p.id}">
-      <div class="ph"><div class="avatar sm">${esc(initials(p.authorName || ''))}</div><div class="who2"><b>${esc(p.authorName || '')}</b><small class="meta">${fmtTime(p.at)}</small></div>
+      <div class="ph"><div class="avatar sm">${avInner(avatarSrc(p.authorId), p.authorName)}</div><div class="who2"><b>${esc(p.authorName || '')}</b><small class="meta">${fmtTime(p.at)}</small></div>
         <div class="tags">${p.pinned ? '<span class="tag c-gold">📌 مثبّت</span>' : ''}${p.kind === 'announce' ? '<span class="tag c-red">📢 إعلان</span>' : ''}</div></div>
       ${p.text ? `<div class="pt">${esc(p.text)}</div>` : ''}${(p.fileIds || []).length ? `<div style="margin-top:8px">${fileChips(p.fileIds)}</div>` : ''}
       <div class="pa"><button class="lnk ${liked ? 'liked' : ''}" data-like>${I.heart} ${L.length || ''}</button><span class="meta">${C.length} تعليق</span>
         ${mod ? `<span style="flex:1"></span><button class="lnk" data-pin>${p.pinned ? 'إلغاء التثبيت' : 'تثبيت'}</button><button class="lnk" data-coff>${p.commentsOff ? 'فتح التعليقات' : 'قفل التعليقات'}</button><button class="lnk red" data-delp>حذف</button>` : ''}</div>
-      <div class="cms">${C.map(x => `<div class="cm"><div class="avatar xs">${esc(initials(x.authorName || ''))}</div><div class="cb"><b>${esc(x.authorName || '')}</b> <small class="meta">${fmtTime(x.at)}</small><div>${esc(x.text)}</div></div>${mod || x.authorId === user.id ? `<button class="lnk red" data-delc="${x.id}" title="حذف">×</button>` : ''}</div>`).join('')}
+      <div class="cms">${C.map(x => `<div class="cm"><div class="avatar xs">${avInner(avatarSrc(x.authorId), x.authorName)}</div><div class="cb"><b>${esc(x.authorName || '')}</b> <small class="meta">${fmtTime(x.at)}</small><div>${esc(x.text)}</div></div>${mod || x.authorId === user.id ? `<button class="lnk red" data-delc="${x.id}" title="حذف">×</button>` : ''}</div>`).join('')}
         ${p.commentsOff && !mod ? '<p class="meta">التعليقات مغلقة على هذا المنشور.</p>' : `<form class="cf" data-cf><input class="inp" maxlength="2000" placeholder="اكتب تعليقًا…"><button class="btn btn-teal btn-sm">${I.send}</button></form>`}</div></div>`; };
   const inner = `<div class="page-h"><div><h1>منشورات الفصل</h1><p>${esc(c.section)} · ${esc(c.subject)} – إعلانات ونقاشات الفصل في مكان واحد</p></div></div>
   ${user.role !== 'student' ? `<div class="toolbar"><select class="inp" id="fc">${classOptions(user, c.id)}</select></div>` : ''}
@@ -165,7 +165,7 @@ PAGES.chat = {roles:['teacher','admin','student'], render(user, key) {
   const list = T.filter(x => x.group || x.at || x.unread || (q && x.title.includes(q)) || user.role === 'student')
     .sort((a, b) => (!!b.group - !!a.group) || b.at - a.at);
   const side = `<div class="card tl ${t ? 'hide-m' : ''}">${user.role !== 'student' ? `<input class="inp" id="cq" placeholder="ابحث عن طالب لبدء محادثة…" value="${esc(q)}" style="margin-bottom:8px">` : ''}
-    <ul class="list th">${list.map(x => `<li class="${x.key === key ? 'on' : ''}"><a href="#chat-${x.key}"><div class="avatar sm ${x.group ? 'grp' : ''}">${x.group ? I.users : esc(initials(x.title))}</div><div class="tx"><b>${esc(x.title)}</b><small class="meta">${x.last ? esc(snip((x.last.senderId === user.id ? 'أنت: ' : '') + (x.last.text || '📎 ملف'), 40)) : esc(x.sub)}</small></div>${x.unread ? `<span class="nb">${x.unread}</span>` : ''}</a></li>`).join('') || '<li class="empty">لا توجد محادثات.</li>'}</ul></div>`;
+    <ul class="list th">${list.map(x => `<li class="${x.key === key ? 'on' : ''}"><a href="#chat-${x.key}"><div class="avatar sm ${x.group ? 'grp' : ''}">${x.group ? I.users : avInner(user.role === 'student' ? avatarSrc(x.teacherId) : studentAvatar(x.student.id), x.title)}</div><div class="tx"><b>${esc(x.title)}</b><small class="meta">${x.last ? esc(snip((x.last.senderId === user.id ? 'أنت: ' : '') + (x.last.text || '📎 ملف'), 40)) : esc(x.sub)}</small></div>${x.unread ? `<span class="nb">${x.unread}</span>` : ''}</a></li>`).join('') || '<li class="empty">لا توجد محادثات.</li>'}</ul></div>`;
   let main = `<div class="card cv empty hide-m">اختر محادثة من القائمة.</div>`;
   if (t) {
     const msgs = DB.messages.filter(m => threadKey(m) === t.key).sort((a, b) => a.at - b.at);
@@ -209,6 +209,8 @@ PAGES.chat = {roles:['teacher','admin','student'], render(user, key) {
 
 /* =================== الحصص المباشرة =================== */
 const jitsiUrl = () => 'https://meet.jit.si/HabibEdu-' + crypto.randomUUID().replace(/-/g, '').slice(0, 14);
+const roomUrl = id => (location.protocol === 'https:' ? location.origin + location.pathname : 'https://habib-edu.local/') + '#room-' + id;
+const joinHref = m => m.provider === 'inapp' ? '#room-' + m.id : m.url;
 const mState = m => { const now = Date.now(), end = m.start + m.duration * 60e3; return now > end ? 'done' : now >= m.start - 10 * 60e3 ? 'live' : 'soon'; };
 PAGES.live = {roles:['teacher','admin','student'], render(user) {
   const cls = SOC.classes(user), cids = new Set(cls.map(c => c.id)); const c = SOC.pick(user);
@@ -217,24 +219,24 @@ PAGES.live = {roles:['teacher','admin','student'], render(user) {
   const cn = id => DB.classes.find(x => x.id === id)?.section || '';
   const row = m => { const s = mState(m), mod = SOC.canMod(user, m.teacherId);
     return `<div class="ccard mt ${s}"><div class="top"><div><h4>${esc(m.title)}</h4><div class="meta">${esc(cn(m.classId))} · ${fmtTime(m.start)} · ${m.duration} دقيقة</div></div>${s === 'live' ? '<span class="tag c-red">● الآن</span>' : s === 'soon' ? '<span class="tag c-navy">قادمة</span>' : '<span class="tag">انتهت</span>'}</div>
-      <div class="acts">${s !== 'done' ? (s === 'live' || mod ? `<a class="btn btn-teal btn-sm" href="${esc(m.url)}" target="_blank" rel="noopener">${mod ? 'ابدأ الحصة' : 'انضم الآن'}</a>` : '<span class="meta">يتاح الدخول قبل الموعد بـ 10 دقائق</span>') : ''}
+      <div class="acts">${s !== 'done' ? (s === 'live' || mod ? `<a class="btn btn-teal btn-sm" href="${esc(joinHref(m))}" ${m.provider === 'inapp' ? '' : 'target="_blank" rel="noopener"'}>${mod ? 'ابدأ الحصة' : 'انضم الآن'}</a>${m.provider === 'inapp' ? '<span class="tag c-teal">داخل المنصة</span>' : '<span class="tag">رابط خارجي</span>'}` : '<span class="meta">يتاح الدخول قبل الموعد بـ 10 دقائق</span>') : ''}
       ${mod ? `<button class="btn btn-line btn-sm" data-cp="${m.id}">نسخ الرابط</button><button class="btn btn-red btn-sm" data-delm="${m.id}">حذف</button>` : ''}</div></div>`; };
   const mod = c && SOC.canMod(user, c.teacherId);
-  const inner = `<div class="page-h"><div><h1>الحصص المباشرة</h1><p>حصص فيديو مباشرة مع طلابك – مجانية عبر Jitsi Meet، أو ضع رابط Teams / Zoom / Google Meet الخاص بك</p></div>
+  const inner = `<div class="page-h"><div><h1>الحصص المباشرة</h1><p>فصل مباشر داخل المنصة: صوت وفيديو وسبورة ذكية ومشاركة الشاشة وتحكم كامل في الطلاب – أو ضع رابط Teams / Zoom / Meet</p></div>
     ${mod ? '<div class="cta"><button class="btn btn-teal" id="bnow">● ابدأ حصة الآن</button><button class="btn btn-line" id="bsch">جدولة حصة</button></div>' : ''}</div>
   ${user.role !== 'student' && cls.length > 1 ? `<div class="toolbar"><select class="inp" id="fc">${classOptions(user, c?.id)}</select><span class="meta">«ابدأ الآن» يُنشئ حصة لهذا الفصل</span></div>` : ''}
   <h3 class="sec">القادمة والجارية</h3><div class="grid g3">${up.map(row).join('') || '<div class="card empty">لا توجد حصص قادمة.</div>'}</div>
   ${past.length ? `<h3 class="sec">السابقة</h3><div class="grid g3">${past.map(row).join('')}</div>` : ''}
-  ${mod ? '<p class="meta" style="margin-top:12px">ملاحظة: في Jitsi Meet المجاني يطلب الموقع من المعلم تسجيل الدخول (Google أو GitHub) عند بدء الغرفة أول مرة، والطلاب يدخلون بدون حساب.</p>' : ''}`;
+  ${mod ? '<p class="meta" style="margin-top:12px">نصيحة: لعرض PowerPoint على السبورة احفظه PDF (ملف ← حفظ باسم ← PDF)، أو شارك شاشتك من الكمبيوتر لعرضه بالحركات.</p>' : ''}`;
   $('#app').innerHTML = shell(user, 'live', inner);
   const fc = $('#fc'); if (fc) fc.onchange = e => { UI.sel.cls = e.target.value; route(); };
-  $$('[data-cp]').forEach(b => b.onclick = async () => { const m = DB.meetings.find(x => x.id === b.dataset.cp); try { await navigator.clipboard.writeText(m.url); toast('تم نسخ الرابط ✔'); } catch { prompt('انسخ الرابط:', m.url); } });
+  $$('[data-cp]').forEach(b => b.onclick = async () => { const m = DB.meetings.find(x => x.id === b.dataset.cp); const link = m.provider === 'inapp' ? roomUrl(m.id) : m.url; try { await navigator.clipboard.writeText(link); toast('تم نسخ الرابط ✔'); } catch { prompt('انسخ الرابط:', link); } });
   $$('[data-delm]').forEach(b => b.onclick = async () => { if (!await confirmAction('حذف هذه الحصة؟')) return; DB.meetings = DB.meetings.filter(x => x.id !== b.dataset.delm); save(); route(); });
   if (!mod) return;
   $('#bnow').onclick = () => {
-    if (!guardWrite(user)) return; const url = jitsiUrl(); const w = window.open(url, '_blank', 'noopener');
-    DB.meetings.push({id:uid('mt'), teacherId:c.teacherId, classId:c.id, title:'حصة مباشرة – ' + c.subject, start:Date.now(), duration:45, url, provider:'jitsi', at:Date.now()});
-    save(); toast(w ? 'بدأت الحصة – أبلغنا طلابك تلقائيًا ✔' : 'تم إنشاء الحصة – اضغط «ابدأ الحصة»'); route();
+    if (!guardWrite(user)) return; const id = uid('mt');
+    DB.meetings.push({id, teacherId:c.teacherId, classId:c.id, title:'حصة مباشرة – ' + c.subject, start:Date.now(), duration:60, url:roomUrl(id), provider:'inapp', at:Date.now()});
+    save(); toast('بدأت الحصة – أبلغنا طلابك تلقائيًا ✔'); go('room-' + id);
   };
   $('#bsch').onclick = async () => {
     if (!guardWrite(user)) return; const d = addDays(1);
@@ -243,10 +245,11 @@ PAGES.live = {roles:['teacher','admin','student'], render(user) {
       {k:'cls', label:'الفصل', type:'select', value:c.id, options:cls.map(x => [x.id, x.section + ' · ' + x.subject])},
       {k:'date', label:'التاريخ', type:'date', value:isoDate(d), required:true}, {k:'time', label:'الوقت', type:'time', value:'19:00', required:true},
       {k:'duration', label:'المدة (دقيقة)', type:'number', value:45, attrs:'min="10" max="240"'},
-      {k:'url', label:'رابط الاجتماع (اختياري – اتركه فارغًا لإنشاء غرفة Jitsi مجانية، أو الصق رابط Teams / Zoom / Meet)', value:''},
-    ], 'حفظ', v => v.url && !/^https:\/\//i.test(v.url) ? 'الرابط يجب أن يبدأ بـ https://' : null);
+      {k:'kind', label:'مكان الحصة', type:'select', value:'inapp', options:[['inapp', 'داخل المنصة (سبورة ذكية وتحكم كامل)'], ['link', 'رابط خارجي (Teams / Zoom / Meet)']]},
+      {k:'url', label:'الرابط الخارجي (فقط إن اخترت رابط خارجي)', value:''},
+    ], 'حفظ', v => v.kind === 'link' && !/^https:\/\//i.test(v.url) ? 'الصق رابط الاجتماع (يبدأ بـ https://)' : null);
     if (!v) return; const cc = DB.classes.find(x => x.id === v.cls);
-    DB.meetings.push({id:uid('mt'), teacherId:cc.teacherId, classId:cc.id, title:v.title, start:new Date(v.date + 'T' + v.time).getTime(), duration:Math.max(10, +v.duration || 45), url:v.url || jitsiUrl(), provider:v.url ? 'external' : 'jitsi', at:Date.now()});
+    DB.meetings.push({id:uid('mt'), teacherId:cc.teacherId, classId:cc.id, title:v.title, start:new Date(v.date + 'T' + v.time).getTime(), duration:Math.max(10, +v.duration || 45), url:v.kind === 'link' ? v.url : 'https://habib-edu.app/room', provider:v.kind === 'link' ? 'external' : 'inapp', at:Date.now()}); const nm = DB.meetings[DB.meetings.length - 1]; if (nm.provider === 'inapp') nm.url = roomUrl(nm.id);
     save(); toast('تمت جدولة الحصة وأُبلغ الطلاب ✔'); route();
   };
 }};
