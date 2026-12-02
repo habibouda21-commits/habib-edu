@@ -280,7 +280,7 @@ PAGES.profile = {roles:['teacher','admin'], render(user, id) {
   const W = 600, H = 150, pts = ex.map((x, i) => [ex.length === 1 ? W / 2 : 20 + i * (W - 40) / (ex.length - 1), H - 15 - x.p / 100 * (H - 30)]);
   const inner = `
   <div class="page-h"><div><h1>${esc(s.name)}</h1><p>${esc(c?.grade || '')} · ${esc(c?.section || '')} · ${esc(c?.subject || '')} · الرقم المدرسي ${esc(s.schoolNo)}</p></div>
-    <div class="cta acts"><button class="btn btn-line" id="bpr">طباعة / PDF</button><button class="btn btn-line" id="bed">تعديل</button><button class="btn btn-line" id="bacc">${acct ? 'إعادة كلمة مرور الطالب' : 'إنشاء حساب للطالب'}</button></div></div>
+    <div class="cta acts"><button class="btn btn-line" id="bpr">طباعة / PDF</button><button class="btn btn-line" id="bed">تعديل</button><button class="btn btn-line" id="bacc">${acct ? '🔗 رابط دخول جديد' : '🔗 إنشاء رابط دخول للطالب'}</button></div></div>
   <div class="grid g4">${statCard(I.grade,'c-teal',pct(p),'النسبة الموزونة · ' + level(p))}${statCard(I.check,'c-navy',pct(rate),'نسبة الحضور')}${statCard(I.x,'c-red',n('absent'),'أيام الغياب')}${statCard(I.clock,'c-amber',n('late'),'مرات التأخير')}</div>
   <div class="grid g2" style="margin-top:14px">
     <div class="card"><h3>الدرجات في جميع الاختبارات</h3>${exams.length ? `<div class="tbl"><table class="t"><thead><tr><th>التقييم</th><th>البند</th><th class="c">الدرجة</th><th class="c">النسبة</th></tr></thead><tbody>${exams.map(e => { const g = DB.grades.find(x => x.examId === e.id && x.studentId === s.id); return `<tr><td>${esc(e.title)}<div class="meta">${fmtDate(e.date)}</div></td><td>${esc((sch.items.find(i => i.key === e.category) || {}).name || '—')}</td><td class="c">${g ? g.score + ' / ' + e.maxScore : '—'}</td><td class="c">${g ? pct(g.score / e.maxScore * 100) : '—'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">لا توجد تقييمات.</p>'}</div>
@@ -303,12 +303,10 @@ PAGES.profile = {roles:['teacher','admin'], render(user, id) {
   $('#bnote').onclick = () => { if (!guardWrite(user)) return; const v = $('#tnote').value.trim(); if (v !== s.note) { audit('student', s.id, 'note', s.note, v, `ملاحظة المعلم – ${s.name}`); s.note = v; save(); } toast('تم حفظ الملاحظة ✔'); };
   $('#bacc').onclick = async () => {
     if (Cloud.on) return cloudStudentAccount(s, !!acct);
-    if (!guardWrite(user)) return; const pw = randPass();
-    if (acct) { if (!await confirmAction(`إعادة تعيين كلمة مرور ${s.name}؟`)) return; acct.pass = await hashPass(acct.username, pw); }
-    else { let un = 's' + s.schoolNo.replace(/\D/g, ''); if (DB.users.some(u => u.username === un)) un += Math.floor(Math.random() * 90 + 10); DB.users.push({id:uid('u'), role:'student', username:un, name:s.name, studentId:s.id, ownerId:s.teacherId, pass:await hashPass(un, pw)}); }
-    const a = DB.users.find(u => u.studentId === s.id); log(`${acct ? 'إعادة كلمة مرور' : 'إنشاء حساب'} الطالب ${s.name}`); save();
-    await formDialog('بيانات دخول الطالب', [{type:'html', html:`<p>سلّم هذه البيانات للطالب (لن تظهر مرة أخرى):</p><div class="demo" dir="ltr" style="text-align:center;font-size:1.1rem">username: <b>${esc(a.username)}</b><br>password: <b>${esc(pw)}</b></div>`}], 'تم');
-    route();
+    if (!guardWrite(user)) return;
+    if (acct && !await confirmAction(`إنشاء رابط دخول جديد لـ ${s.name}؟ الرابط القديم سيتوقف فورًا.`)) return;
+    const {username, password} = await studentAccess(s, !!acct); log(`${acct ? 'رابط دخول جديد' : 'إنشاء حساب'} للطالب ${s.name}`); save();
+    await showStudentAccess(s, username, password); route();
   };
 }};
 
