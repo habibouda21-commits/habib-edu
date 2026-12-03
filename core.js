@@ -5,7 +5,7 @@
    البيانات في هذه النسخة تُحفظ على الجهاز (وضع محلي).
    مخطط قاعدة البيانات السحابية في supabase/schema.sql
    ========================================================= */
-const APP = {version:'0.9.3', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
+const APP = {version:'1.0.0', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
 
 /* ---------- Icons ---------- */
 const sv = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -204,6 +204,7 @@ async function seed() {
   seedPhase4(db, T);
   if (typeof seedSocial === 'function') seedSocial(db, T);
   if (typeof seedCourses === 'function') seedCourses(db, T);
+  if (typeof seedSchools === 'function') await seedSchools(db, T, T2);
   db.activity.unshift({at:Date.now(), text:'تم إنشاء البيانات التجريبية للمنصة', by:'u_admin'});
   return db;
 }

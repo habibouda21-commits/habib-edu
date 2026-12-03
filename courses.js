@@ -469,9 +469,10 @@ const NAV_GROUPS = {
   student:[['home', 'الرئيسية', I.home || '', ['student']], ['study', 'دراستي', I.book || '', ['mycourses', 'shw', 'sfiles', 'live']], ['talk', 'التواصل', I.chat || '', ['stream', 'chat', 'calendar']]],
 };
 let NAV_LINKS = [];
+const NAV_HOOKS = [];   // وحدات لاحقة تضيف شارات أو تعديلات قبل تجميع القائمة
 const _shellN = shell;
 shell = function (user, active, inner) {
-  const h = _shellN(user, active, inner), groups = NAV_GROUPS[user.role];
+  const h = NAV_HOOKS.reduce((x, f) => f(user, x), _shellN(user, active, inner)), groups = NAV_GROUPS[user.role];
   const m = h.match(/<nav class="nav"><div class="in">([\s\S]*?)<\/div><\/nav>/);
   if (!m || !groups) return h;
   const links = {}; for (const a of m[1].match(/<a href="#[^"]*"[\s\S]*?<\/a>/g) || []) links[a.match(/href="#([^"]*)"/)[1]] = a;

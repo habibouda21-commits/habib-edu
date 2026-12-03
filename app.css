@@ -452,3 +452,10 @@ a.ccard:hover{transform:translateY(-3px);border-color:var(--teal)}
 .nsg a svg{width:22px;height:22px;color:var(--teal)}
 .nsg a .nbadge,.nsg a .nb{position:absolute;top:6px;left:6px}
 .nsgh{text-align:start}
+/* v1.0 المدارس وأولياء الأمور */
+.school-card{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.school-card>svg,.school-card>img{width:64px;height:64px;border-radius:14px;flex:none;object-fit:cover;color:var(--teal);background:var(--teal-l);padding:10px}.school-card>img{padding:0}
+.school-card>div:first-of-type{flex:1;min-width:200px}.school-card h3{color:var(--ink)}
+.scode,.pcode{display:flex;flex-direction:column;align-items:center;background:var(--soft);border:1px dashed var(--line2);border-radius:12px;padding:8px 16px}.scode b,.pcode b{font-size:1.3rem;letter-spacing:3px;color:var(--ink)}
+.pcode{align-items:flex-start;display:inline-flex;margin-top:10px}
+.kid{display:flex;align-items:center;gap:16px}.kid h2{color:var(--ink);font-size:1.3rem}.avatar.big{width:64px;height:64px;font-size:1.4rem;flex:none}
+.card h3 svg{width:20px;height:20px;vertical-align:-4px;color:var(--teal)}
