@@ -283,7 +283,7 @@ function formVersion(t, f) {
   if (f > 0) items.sort(() => r() - .5);
   return items.map(i => { if (i.q.type !== 'mcq' || f === 0) return {...i, order:(i.q.options || []).map((_, k) => k)}; const order = (i.q.options || []).map((_, k) => k).sort(() => r() - .5); return {...i, order}; });
 }
-function printTest(t, f, solved) {
+function printTest(t, f, solved, word) {
   const c = DB.classes.find(x => x.id === t.classId); const me = currentUser(); const items = formVersion(t, f); const pts = items.reduce((s, i) => s + (+i.points || 0), 0);
   const L = 'أبجده', lines = n => '<div class="ln"></div>'.repeat(n);
   const body = items.map((it, k) => { const q = it.q; let a = '';
@@ -301,6 +301,7 @@ function printTest(t, f, solved) {
   ${solved ? '' : '<div class="sv"><span>اسم الطالب:</span><span>الفصل:</span><span>الدرجة:&nbsp;&nbsp;&nbsp;&nbsp;/ ' + pts + '</span></div>'}
   ${t.instructions ? `<p><b>تعليمات:</b> ${esc(t.instructions)}</p>` : ''}${body}<div class="ft">HABIB EDU – Mr. Habib Ouda</div>
   <script>window.onload=()=>{document.fonts.ready.then(()=>setTimeout(()=>window.print(),300))}<\/script></body></html>`;
+  if (word) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + html.replace(/<script[\s\S]*?<\/script>/, '')], {type:'application/msword'})); a.download = `${t.title || 'اختبار'} – نموذج ${L[f]}${solved ? ' – محلول' : ''}.doc`; document.body.appendChild(a); a.click(); a.remove(); return; }
   const w = window.open('', '_blank'); if (!w) return toast('اسمح بالنوافذ المنبثقة لطباعة الاختبار.'); w.document.write(html); w.document.close();
 }
 

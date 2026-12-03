@@ -1,6 +1,6 @@
 // HABIB EDU – Service Worker (offline shell cache)
-const CACHE = 'habibedu-v1.0.0';
-const ASSETS = ['./app.css', './', './index.html', './config.js', './core.js', './cloud.js', './public.js', './teacher.js', './files.js', './phase4.js', './social.js', './profile.js', './room.js', './join.js', './site.js', './courses.js', './schools.js', './student.js', './admin.js', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
+const CACHE = 'habibedu-v1.1.0';
+const ASSETS = ['./app.css', './', './index.html', './config.js', './core.js', './cloud.js', './public.js', './teacher.js', './files.js', './phase4.js', './social.js', './profile.js', './room.js', './join.js', './site.js', './courses.js', './schools.js', './exams.js', './student.js', './admin.js', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
