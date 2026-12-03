@@ -461,18 +461,32 @@ function seedCourses(db, T) {
   db.enrollments = []; db.lessonDone = [{id:'ld1', teacherId:T, lessonId:'ls1', studentId:'s1', at:Date.now() - 864e5}]; db.joinReq = [];
 }
 
-/* ---------- القائمة العلوية: كل الخيارات ظاهرة ---------- */
-// الكمبيوتر: تلتف القائمة على سطرين · الموبايل: زر «☰ القائمة» يفتح كل الخيارات في شبكة
+/* ---------- القائمة العلوية المبسطة: أقسام رئيسية قليلة، وخيارات كل قسم تظهر تحته ---------- */
+// صفحات لا تظهر في القائمة: «ملفي» (من الصورة الشخصية أعلى الصفحة)
+const NAV_GROUPS = {
+  teacher:[['home', 'الرئيسية', I.home || '', ['teacher']], ['mine', 'فصولي', I.users || '', ['classes', 'students', 'followup', 'grades', 'requests', 'log']], ['teach', 'التدريس', I.book || '', ['live', 'assign', 'tests', 'bank', 'courses', 'library']], ['talk', 'التواصل', I.chat || '', ['stream', 'chat', 'calendar']]],
+  admin:[['adm', 'الإدارة', I.shield || '', ['admin', 'subs', 'requests', 'site', 'log']], ['mine', 'فصولي', I.users || '', ['teacher', 'classes', 'students', 'followup', 'grades']], ['teach', 'التدريس', I.book || '', ['live', 'assign', 'tests', 'bank', 'courses', 'library']], ['talk', 'التواصل', I.chat || '', ['stream', 'chat', 'calendar']]],
+  student:[['home', 'الرئيسية', I.home || '', ['student']], ['study', 'دراستي', I.book || '', ['mycourses', 'shw', 'sfiles', 'live']], ['talk', 'التواصل', I.chat || '', ['stream', 'chat', 'calendar']]],
+};
+let NAV_LINKS = [];
 const _shellN = shell;
 shell = function (user, active, inner) {
-  const h = _shellN(user, active, inner);
-  setTimeout(() => document.querySelector('.nav a.on')?.scrollIntoView({block:'nearest', inline:'center'}), 0);
-  return h.replace('<nav class="nav"><div class="in">', '<nav class="nav"><button class="navm" type="button" onclick="navSheet()" aria-label="كل الخيارات">☰<span>القائمة</span></button><div class="in">');
+  const h = _shellN(user, active, inner), groups = NAV_GROUPS[user.role];
+  const m = h.match(/<nav class="nav"><div class="in">([\s\S]*?)<\/div><\/nav>/);
+  if (!m || !groups) return h;
+  const links = {}; for (const a of m[1].match(/<a href="#[^"]*"[\s\S]*?<\/a>/g) || []) links[a.match(/href="#([^"]*)"/)[1]] = a;
+  const count = a => [...(a || '').matchAll(/class="(?:nb|nbadge)"[^>]*>(\d+)</g)].reduce((t, x) => t + +x[1], 0);
+  const cur = groups.find(g => g[3].includes(active));
+  NAV_LINKS = groups.map(g => [g[1], g[3].filter(k => links[k]).map(k => links[k].replace(/ class="on"/, ''))]);
+  const top = groups.map(g => { const ks = g[3].filter(k => links[k]); if (!ks.length) return ''; const n = ks.reduce((t, k) => t + count(links[k]), 0), on = g === cur;
+    return `<a href="#${on ? active : ks[0]}" class="${on ? 'on' : ''}">${g[2]}${g[1]}${n ? `<span class="nbadge">${n}</span>` : ''}</a>`; }).join('');
+  const subs = cur && cur[3].filter(k => links[k]).length > 1 ? `<div class="subnav"><div class="in">${cur[3].filter(k => links[k]).map(k => links[k]).join('')}</div></div>` : '';
+  setTimeout(() => document.querySelector('.subnav a.on')?.scrollIntoView({block:'nearest', inline:'center'}), 0);
+  return h.replace(m[0], `<nav class="nav"><div class="in">${top}</div><button class="navm" type="button" onclick="navSheet()" aria-label="كل الخيارات">☰<span>الكل</span></button></nav>${subs}`);
 };
 function navSheet() {
-  const links = [...document.querySelectorAll('.nav .in a')];
   const o = document.createElement('div'); o.className = 'modal navsheet';
-  o.innerHTML = `<div class="mbox"><div class="nsh"><h3>كل الخيارات</h3><button class="ib" data-x aria-label="إغلاق">✕</button></div><div class="nsg">${links.map(a => a.outerHTML).join('')}</div></div>`;
+  o.innerHTML = `<div class="mbox"><div class="nsh"><h3>كل الخيارات</h3><button class="ib" data-x aria-label="إغلاق">✕</button></div>${NAV_LINKS.filter(g => g[1].length).map(([t, ls]) => `<h4 class="nsgh">${t}</h4><div class="nsg">${ls.join('')}</div>`).join('')}</div>`;
   o.onclick = e => { if (e.target === o || e.target.closest('[data-x]') || e.target.closest('a')) o.remove(); };
   document.body.appendChild(o);
 }
