@@ -137,7 +137,7 @@ const SBE = (() => {
       host.classList.add('sbv'); host.innerHTML = '<canvas class="sbc sbbg"></canvas><canvas class="sbc sbink"></canvas><canvas class="sbc sblive"></canvas><canvas class="sbc sbover"></canvas><textarea class="sbtext" spellcheck="false" hidden></textarea>';
       [this.cBg, this.cInk, this.cLive, this.cOver] = host.querySelectorAll('canvas'); this.ta = host.querySelector('textarea');
       this.xBg = this.cBg.getContext('2d'); this.xInk = this.cInk.getContext('2d');
-      this.xLive = this.cLive.getContext('2d', {desynchronized:true}) || this.cLive.getContext('2d'); this.xOver = this.cOver.getContext('2d');
+      this.xLive = this.cLive.getContext('2d'); this.xOver = this.cOver.getContext('2d');
       this.v = board._view || null; this.ptr = new Map(); this.sel = null; this.guides = board._guides || {ruler:null, prot:null}; this.laser = [];
       onAsset = () => SBE.views.forEach(v => v.request());
       this.ro_ = new ResizeObserver(() => this.resize()); this.ro_.observe(host);
