@@ -48,11 +48,11 @@ const SBStore = (() => {
     _timers:{}, _busy:{},
     schedule(b, ms = 2500) { if (!b || b.ro) return; clearTimeout(this._timers[b.id]); if (!cloud()) return setStatus(b.id, 'local'); if (!navigator.onLine) return setStatus(b.id, 'offline'); this._timers[b.id] = setTimeout(() => this.push(b.id).catch(() => {}), ms); },
     async flushAll() { if (!cloud() || !navigator.onLine) return; for (const b of await this.mine()) if (b.dirty) await this.push(b.id).catch(() => {}); for (const b of (await this.all()).filter(x => x.deleted && x.dirty)) await this.push(b.id).catch(() => {}); },
-    blobKeys(b) { const ks = new Set(); for (const p of b.pages || []) { if (p.pdf) ks.add(p.pdf.k); if (p.bgImg) ks.add(p.bgImg); for (const it of p.items || []) if (it.t === 'im') ks.add(it.k); } return [...ks]; },
+    blobKeys(b) { const ks = new Set(); for (const p of b.pages || []) { if (p.pdf) ks.add(p.pdf.k); if (p.bgImg) ks.add(p.bgImg); for (const it of p.items || []) if (it.t === 'im') ks.add(it.k); } for (const r of b.recs || []) { if (r.a) ks.add(r.a); if (r.ev) ks.add(r.ev); } return [...ks]; },
     row(b) { return {id:b.id, teacher_id:b.ownerId, title:(b.title || 'سبورة').slice(0, 200), subject:b.subject || null, grade:b.grade || null, class_id:b.classId || null, lesson:b.lesson || null, session_date:b.date || null, period:b.period ?? null,
-      shared:!!b.shared, deleted:!!b.deleted, thumb:b.thumb || null, updated_at:new Date().toISOString(), data:{v:1, mode:b.mode, paper:b.paper, bg:b.bg, bgColor:b.bgColor, pages:b.pages}}; },
+      shared:!!b.shared, deleted:!!b.deleted, thumb:b.thumb || null, updated_at:new Date().toISOString(), data:{v:1, mode:b.mode, paper:b.paper, bg:b.bg, bgColor:b.bgColor, pages:b.pages, recs:b.recs || []}}; },
     fromRow(r, extra = {}) { const d = r.data || {}; return {id:r.id, ownerId:r.teacher_id, title:r.title, subject:r.subject || '', grade:r.grade || '', classId:r.class_id, lesson:r.lesson || '', date:r.session_date, period:r.period, shared:r.shared, deleted:r.deleted,
-      thumb:r.thumb, mode:d.mode || 'pages', paper:d.paper || 'wide', bg:d.bg || 'white', bgColor:d.bgColor || '#ffffff', pages:d.pages || null, version:r.version, rev:1, dirty:false, createdAt:Date.parse(r.created_at) || Date.now(), updatedAt:Date.parse(r.updated_at) || Date.now(), up:{}, ...extra}; },
+      thumb:r.thumb, mode:d.mode || 'pages', paper:d.paper || 'wide', bg:d.bg || 'white', bgColor:d.bgColor || '#ffffff', pages:d.pages || null, recs:d.recs || [], version:r.version, rev:1, dirty:false, createdAt:Date.parse(r.created_at) || Date.now(), updatedAt:Date.parse(r.updated_at) || Date.now(), up:{}, ...extra}; },
     async push(id) {
       if (!cloud() || !navigator.onLine) { setStatus(id, cloud() ? 'offline' : 'local'); return; }
       if (this._busy[id]) { this.schedule({id}, 1500); return; }
@@ -62,8 +62,8 @@ const SBStore = (() => {
         setStatus(id, 'saving'); const rev = b.rev;
         for (const k of this.blobKeys(b)) if (!b.up?.[k]) {   // رفع الصور وملفات PDF أولًا
           const blob = await tx('blobs', 'readonly', s => s.get(k)); if (!blob) continue;
-          const {error} = await Cloud.sb.storage.from('files').upload(`${b.ownerId}/board/${k}`, blob, {contentType:blob.type || 'application/octet-stream', upsert:true});
-          if (error && !/exists|Duplicate/i.test(error.message)) throw error; b.up = {...(b.up || {}), [k]:true};
+          const {error} = await Cloud.sb.storage.from('files').upload(`${b.ownerId}/board/${k}`, blob, {contentType:blob.type || 'application/octet-stream', upsert:false});
+          if (error && !/exists|Duplicate|409/i.test(String(error.message || error.statusCode || error))) throw new Error('تعذّر رفع ملف السبورة: ' + (error.message || error)); b.up = {...(b.up || {}), [k]:true};
         }
         const row = this.row(b); let inserted = false;
         if (!b.version) {

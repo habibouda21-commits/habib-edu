@@ -122,7 +122,7 @@
       <div class="sbtop"><a class="ib" href="#boards" title="${t('library')}">${IC.back}</a><button class="ib" data-cmd="side" title="${t('side')}">${IC.side}</button>
         <div class="sbtabs" id="sbtabs"></div><button class="ib" data-cmd="newb" title="${t('newb')}">${IC.plus}</button>
         <span class="sbsp"></span><span class="sbsave ok" id="sbsave">✓</span><span class="sbonair hidden" id="sblivebadge">● بث مباشر</span><span class="sbrec hidden" id="sbrecbadge">● REC 00:00</span>
-        <button class="ib" data-cmd="split" title="${t('split')}">${IC.split}</button><button class="ib" data-cmd="explain" title="${t('explain')}">${IC.explain}</button><button class="ib" data-cmd="present" title="${t('present')}">${IC.present}</button><button class="ib" data-cmd="full" title="${t('full')}">${IC.full}</button></div>
+        <button class="ib sbrecbtn" data-cmd="rec" title="تسجيل الحصة">${IC.rec}</button><button class="ib" data-cmd="split" title="${t('split')}">${IC.split}</button><button class="ib" data-cmd="explain" title="${t('explain')}">${IC.explain}</button><button class="ib" data-cmd="present" title="${t('present')}">${IC.present}</button><button class="ib" data-cmd="full" title="${t('full')}">${IC.full}</button></div>
       <div class="sbbar" id="sbbar"></div>
       <div class="sbmain"><aside class="sbside ${E.prefs.side === false ? 'off' : ''}" id="sbside"></aside><div class="sbpanes" id="sbpanes"></div></div>
       <div class="sbfloat hidden" id="sbfloat"></div><div class="sbselbar hidden" id="sbselbar"></div></div>`;
@@ -145,7 +145,7 @@
     let b = await getBoard(id);
     if (!b) { toast('هذه السبورة غير متاحة دون إنترنت على هذا الجهاز بعد.'); b = await getBoard(SB.tabs.find(x => x !== id) || ''); if (!b) { const nb = ST.blank(); await ST.put(nb); SB.boards.set(nb.id, nb); b = nb; SB.tabs.push(nb.id); } }
     if (pane.view) { pane.b._view = pane.view.v; pane.view.destroy(); }
-    pane.b = b; pane.view = new E.View(pane.host, b, {onChange:onChange, onSelect:onSelect, onView:onView, onRender:() => {}, onStroke:onStroke, onLaser:(x, y) => liveSend({t:'laser', x, y}), onEditEq:(v, pg, it) => eqDialog(v, pg, it)});
+    pane.b = b; pane.view = new E.View(pane.host, b, {onChange:onChange, onSelect:onSelect, onView:onView, onRender:() => {}, onStroke:onStroke, onLaser:(x, y) => { liveSend({t:'laser', x, y}); lrecPush(AV(), {t:'laser', x, y}); }, onEditEq:(v, pg, it) => eqDialog(v, pg, it)});
     if (!SB.tabs.includes(b.id)) SB.tabs.push(b.id); renderTabs(); renderSide(); setSaved(b.id); saveTabs(); updateUndo();
   }
   SB.openInPane = async id => { const pane = SB.panes[SB.active]; if (!pane) return go('sboard'); if (pane.b?.id === id) return; await showIn(pane, id); };
@@ -221,7 +221,7 @@
       <div class="sbmh">السبورة</div><button data-m="info">✎ الاسم والربط بالفصل والدرس</button><button data-m="mode">${b.mode === 'infinite' ? '📄 التحويل إلى صفحات' : '♾ التحويل إلى مساحة مفتوحة'}</button>
       <button data-m="share">${IC.share} ${b.shared ? 'إيقاف نشرها للطلاب' : 'نشرها لطلاب الفصل (عرض فقط)'}</button><button data-m="live">${IC.live} ${live ? 'إيقاف البث المباشر' : 'بث مباشر للطلاب (وضع الطالب)'}</button>
       ${live ? `<button data-m="collab">✍️ ${SB.collab ? 'منع الطلاب من الكتابة' : 'السماح للطلاب بالكتابة (تعاون)'}</button>` : ''}
-      <button data-m="rec">${IC.rec} ${SB.rec ? 'إيقاف تسجيل الشرح' : 'تسجيل الشرح (صوت + كتابة)'}</button>
+      <button data-m="lrec">${IC.rec} ${SB.lrec ? 'إيقاف تسجيل الحصة' : 'تسجيل الحصة (صوت + كل الصفحات) داخل السبورة'}</button><button data-m="recs">🎧 تسجيلات هذه السبورة (${(b.recs || []).length})</button><button data-m="rec">🎬 ${SB.rec ? 'إيقاف تسجيل الفيديو' : 'تسجيل فيديو للشاشة (ملف فيديو)'}</button>
       <div class="sbmh">تصدير</div><button data-m="pdf">${IC.dl} تصدير PDF (كل الصفحات)</button><button data-m="png">${IC.image} تصدير الصفحة صورة PNG</button><button data-m="print">${IC.print} طباعة</button>
       ${'createHandwritingRecognizer' in navigator ? '<button data-m="hwr">🅰 تحويل خط اليد المحدد إلى نص</button>' : ''}
       <div class="sbmh">الإعدادات</div>
@@ -249,6 +249,8 @@
     else if (m === 'live') SB.live ? stopLive() : startLive();
     else if (m === 'collab') { SB.collab = !SB.collab; liveSend({t:'perm', write:SB.collab}); toast(SB.collab ? 'يمكن للطلاب الآن الكتابة على السبورة.' : 'تم منع الطلاب من الكتابة.'); }
     else if (m === 'rec') SB.rec ? stopRec() : startRec();
+    else if (m === 'lrec') SB.lrec ? stopLesson() : startLesson();
+    else if (m === 'recs') recsList(b);
     else if (m === 'pdf') exportPdf(b);
     else if (m === 'png') { const c = await E.renderPage(b, pg, Math.min(2, 2400 / pg.w)); c.toBlob(bl => dlBlob(bl, `${b.title}-${i + 1}.png`)); }
     else if (m === 'print') printBoard(b);
@@ -299,10 +301,10 @@
       if (move) v.pagesOp(ps => { if (ps.length > 1) ps.splice(ps.indexOf(pg), 1); }); toast(move ? `نُقلت الصفحة إلى «${tb.title}» ✔` : `نُسخت الصفحة إلى «${tb.title}» ✔`); };
     $qa('[data-mv]', el).forEach(x => x.onclick = () => xfer(x.dataset.mv, true)); $qa('[data-cp]', el).forEach(x => x.onclick = () => xfer(x.dataset.cp, false)); }
   /* ---------- أحداث العرض ---------- */
-  function onChange(v, op) { const b = v.b; touch(b); updateUndo(); if (op.pg) refreshThumb(op.pg); if (op.t === 'pages') renderSide(); liveSend(op);
+  function onChange(v, op) { const b = v.b; lrecPush(v, op); touch(b); updateUndo(); if (op.pg) refreshThumb(op.pg); if (op.t === 'pages') renderSide(); liveSend(op);
     SB.panes.forEach(p => { if (p.view !== v && p.b === b) { p.view.layout(); p.view.render(); } }); }
-  let viewT; function onView(v) { updateUndo(); clearTimeout(viewT); viewT = setTimeout(() => { const cur = v.cur(); $qa('#sbside [data-pi]').forEach(x => x.classList.toggle('on', +x.dataset.pi === cur)); $q(`#sbside [data-pi="${cur}"]`)?.scrollIntoView({block:'nearest'}); if (SB.live && v === AV()) liveSend({t:'follow', pi:cur}); }, 160); }
-  let strokeT = 0; function onStroke(ph, pg, it) { if (!SB.live) return; const now = performance.now(); if (ph === 'move' && now - strokeT < 70) return; strokeT = now; liveSend({t:'live', pg:pg.id, it:ph === 'end' || ph === 'cancel' ? {id:it.id} : it, end:ph !== 'move' && ph !== 'start'}); }
+  let viewT; function onView(v) { updateUndo(); clearTimeout(viewT); viewT = setTimeout(() => { const cur = v.cur(); $qa('#sbside [data-pi]').forEach(x => x.classList.toggle('on', +x.dataset.pi === cur)); $q(`#sbside [data-pi="${cur}"]`)?.scrollIntoView({block:'nearest'}); if (SB.live && v === AV()) liveSend({t:'follow', pi:cur}); lrecPush(v, {t:'follow', pi:cur}); }, 160); }
+  let strokeT = 0; function onStroke(ph, pg, it) { if (!SB.live && !SB.lrec) return; const now = performance.now(); if (ph === 'move' && now - strokeT < 70) return; strokeT = now; const m = {t:'live', pg:pg.id, it:ph === 'end' || ph === 'cancel' ? {id:it.id} : it, end:ph !== 'move' && ph !== 'start'}; liveSend(m); lrecPush(AV(), m); }
   function onSelect(v, sel) { const bar = $q('#sbselbar'); if (!bar) return; if (!sel || !sel.box) { bar.classList.add('hidden'); return; }
     const [sx, sy] = v.toScreen(sel.pg.ox + sel.box[0], sel.pg.oy + sel.box[1]), r = v.host.getBoundingClientRect();
     bar.innerHTML = `<button data-s="copy" title="نسخ (Ctrl+C)">${IC.copy}</button><button data-s="cut" title="قص">✂</button><button data-s="dup" title="تكرار">⧉</button><button data-s="front" title="إلى الأمام">⬆</button><button data-s="back" title="إلى الخلف">⬇</button><button data-s="del" title="حذف">${IC.trash}</button>${'createHandwritingRecognizer' in navigator ? '<button data-s="hwr" title="تحويل إلى نص">🅰</button>' : ''}`;
@@ -319,7 +321,7 @@
     if (c === 'insert') insertMenu(btn); if (c === 'more') moreMenu(btn); updateUndo(); }
   function bindTop() { $qa('.sbtop [data-cmd]').forEach(b => b.onclick = async () => { const c = b.dataset.cmd;
     if (c === 'side') { E.prefs.side = !(E.prefs.side !== false); savePrefs(); $q('#sbside').classList.toggle('off', E.prefs.side === false); SB.panes.forEach(p => p.view.resize()); }
-    if (c === 'newb') newBoardDialog(user()); if (c === 'split') toggleSplit(); if (c === 'full') fullscreen(); if (c === 'explain') setMode(SB.mode === 'explain' ? '' : 'explain'); if (c === 'present') setMode('present'); }); }
+    if (c === 'newb') newBoardDialog(user()); if (c === 'rec') recMenu(b); if (c === 'split') toggleSplit(); if (c === 'full') fullscreen(); if (c === 'explain') setMode(SB.mode === 'explain' ? '' : 'explain'); if (c === 'present') setMode('present'); }); }
   function fullscreen(on) { const el = $q('#sbapp'); if (!document.fullscreenElement && on !== false) (el.requestFullscreen?.() || el.webkitRequestFullscreen?.())?.catch?.(() => toast('ملء الشاشة غير مدعوم في هذا المتصفح – استخدم وضع الشرح.')); else if (document.fullscreenElement) document.exitFullscreen?.(); }
   /* ---------- وضع الشرح ووضع العرض ---------- */
   function setMode(m) { SB.mode = m; const app = $q('#sbapp'); app.classList.toggle('m-explain', m === 'explain'); app.classList.toggle('m-present', m === 'present'); const f = $q('#sbfloat');
@@ -357,7 +359,7 @@
     const c = at || v.centerPoint(), maxW = Math.min(c.pg.w ? c.pg.w * .6 : 800, im.width), w = maxW, h = w * im.height / im.width; v.addItems(c.pg, [{id:E.rid(), t:'im', k, x:c.x - w / 2, y:c.y - h / 2, w, h}], true); pickTool('select'); }
   function parseRange(s, n) { s = String(s || '').trim(); if (!s || /^(all|الكل|كل)/i.test(s)) return [...Array(n)].map((_, i) => i + 1); const out = new Set();
     for (const part of s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).split(/[,،\s]+/)) { const m = /^(\d+)\s*[-–]\s*(\d+)$/.exec(part); if (m) { for (let i = Math.max(1, +m[1]); i <= Math.min(n, +m[2]); i++) out.add(i); } else if (+part >= 1 && +part <= n) out.add(+part); } return [...out].sort((a, b) => a - b); }
-  async function importPdf(f, fresh) { const v = AV(), b = AB(); if (!f) return; if (f.size > 60e6) return toast('ملف PDF أكبر من 60 ميجابايت.');
+  async function importPdf(f, fresh) { const v = AV(), b = AB(); if (!f) return; if (f.size > 25 * 1048576) return toast('ملف PDF أكبر من 25 ميجابايت (حد التخزين السحابي) – قسّمه أو اضغطه ثم استورده.');
     toast('جارٍ قراءة ملف PDF…'); const k = b.id + '/' + E.rid(); await ST.putBlob(k, new Blob([await f.arrayBuffer()], {type:'application/pdf'}));
     let doc; try { doc = await E.pdfDoc(k); } catch (e) { return toast('تعذّر فتح ملف PDF: ' + (e.message || e) + (navigator.onLine ? '' : ' – قارئ PDF يحتاج تحميله مرة واحدة مع الإنترنت.')); }
     const n = doc.numPages, val = await formDialog(`استيراد «${f.name}» (${n} صفحة)`, [{k:'r', label:'الصفحات المطلوبة (اتركها فارغة للكل، أو مثلًا 1-5, 8, 10-12)', value:''}, {k:'pos', label:'مكان الإضافة', type:'select', value:fresh || (b.pages.length === 1 && !b.pages[0].items.length && !b.pages[0].pdf) ? 'replace' : 'after', options:[['after', 'بعد الصفحة الحالية'], ['end', 'في نهاية السبورة'], ['replace', 'بدلًا من الصفحة الحالية الفارغة'], ['new', 'في سبورة جديدة']]}, {type:'html', html:'<p class="meta">الملف الأصلي يبقى كما هو دون أي تعديل؛ الكتابة تُحفظ فوقه كطبقة مستقلة، ويمكنك إضافة صفحات بيضاء بين صفحاته.</p>'}], 'استيراد');
@@ -447,6 +449,60 @@
       const res = await dr.getPrediction(); const txt = res?.[0]?.text; if (!txt) return toast('لم يتم التعرف على النص.'); const b = v.sel.box, pg = v.sel.pg; v.deleteSel(); v.addItems(pg, [{id:E.rid(), t:'tx', x:b[0], y:b[1], w:Math.max(300, b[2] - b[0] + 60), s:Math.max(24, Math.min(64, (b[3] - b[1]) * .6)), c:E.tool.color, v:txt}], true);
     } catch (e) { toast('التعرف على الخط غير متاح: ' + (e.message || e)); } }
 
+  /* ---------- تسجيل الحصة: صوت + كل ما يُكتب على كل الصفحات في ملف واحد داخل السبورة ---------- */
+  const deep = o => JSON.parse(JSON.stringify(o, (k, v) => k === '_view' || k === '_guides' || k === '_tv' ? undefined : v));
+  function lrecPush(v, op) { const L = SB.lrec; if (!L || !v || v.b.id !== L.bid || L.paused) return; const t = Math.round(performance.now() - L.t0 - L.pausedMs); try { L.ev.push([t, deep(op)]); } catch {} }
+  function recMenu() { if (SB.lrec) return stopLesson(); const b = AB(); const el = pop($q('[data-cmd="rec"]'), `<div class="sblist"><button data-r="l">🎙️ تسجيل الحصة (صوت + كتابة على كل الصفحات)<br><small class="meta">ملف واحد خفيف داخل السبورة – يشاهده الطلاب ويُرفع للسحابة</small></button>
+      <button data-r="v">🎬 تسجيل فيديو للشاشة<br><small class="meta">ملف فيديو يُحفظ على جهازك (حجمه كبير)</small></button><button data-r="list">🎧 التسجيلات المحفوظة (${(b.recs || []).length})</button></div>`);
+    $q('[data-r="l"]', el).onclick = () => { closePop(); startLesson(); }; $q('[data-r="v"]', el).onclick = () => { closePop(); SB.rec ? stopRec() : startRec(); }; $q('[data-r="list"]', el).onclick = () => { closePop(); recsList(b); }; }
+  async function startLesson() {
+    const v = AV(), b = AB(); if (!v || SB.lrec) return; let stream = null, mr = null, chunks = [];
+    try { stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); } catch { if (!await confirmAction('لم يُسمح بالميكروفون. هل تريد تسجيل الكتابة فقط بدون صوت؟')) return; }
+    if (stream && window.MediaRecorder) { const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported?.(m)) || ''; mr = new MediaRecorder(stream, type ? {mimeType:type, audioBitsPerSecond:32000} : {audioBitsPerSecond:32000}); mr.ondataavailable = e => e.data.size && chunks.push(e.data); mr.start(2000); }
+    const L = SB.lrec = {bid:b.id, t0:performance.now(), pausedMs:0, ev:[], start:deep(b.pages), mode:b.mode, startPage:v.cur(), view:v.v ? {...v.v} : null, W:v.W, H:v.H, stream, mr, chunks};
+    const badge = $q('#sbrecbadge'); badge.classList.remove('hidden'); $q('.sbrecbtn')?.classList.add('on');
+    L.tick = setInterval(() => { const s = (performance.now() - L.t0 - L.pausedMs) / 1000 | 0; badge.textContent = `● تسجيل الحصة ${String(s / 60 | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} – اضغط ⏺ للإيقاف`; if (s >= 90 * 60) stopLesson(); }, 500);
+    toast('🎙️ بدأ تسجيل الحصة – اشرح واكتب وتنقّل بين الصفحات بحرية، ثم اضغط ⏺ للإيقاف.'); }
+  async function stopLesson() {
+    const L = SB.lrec; if (!L) return; SB.lrec = null; clearInterval(L.tick); $q('#sbrecbadge')?.classList.add('hidden'); $q('.sbrecbtn')?.classList.remove('on');
+    const dur = Math.round(performance.now() - L.t0 - L.pausedMs); let audio = null;
+    if (L.mr) { await new Promise(r => { L.mr.onstop = r; try { L.mr.stop(); } catch { r(); } }); audio = new Blob(L.chunks, {type:L.mr.mimeType || 'audio/webm'}); }
+    L.stream?.getTracks().forEach(tk => tk.stop());
+    const b = SB.boards.get(L.bid); if (!b) return; if (dur < 1500 && !L.ev.length) return toast('التسجيل قصير جدًا ولم يُحفظ.');
+    if (audio && audio.size > 24 * 1048576) toast('⚠ الصوت أكبر من 24 ميجابايت – سيُحفظ على هذا الجهاز وقد لا يُرفع للسحابة.');
+    const title = await new Promise(res => { formDialog('حفظ تسجيل الحصة', [{k:'t', label:'اسم التسجيل', value:`${b.lesson || b.title} – ${new Date().toLocaleDateString('ar-EG', {day:'numeric', month:'short'})}`, required:true}], 'حفظ').then(v => res(v?.t || 'تسجيل الحصة')); });
+    const rid = E.rid(), aKey = audio ? b.id + '/' + E.rid() : null, evKey = b.id + '/' + E.rid();
+    if (aKey) await ST.putBlob(aKey, audio);
+    await ST.putBlob(evKey, new Blob([JSON.stringify({v:1, start:L.start, mode:L.mode, startPage:L.startPage, view:L.view, W:L.W, H:L.H, ev:L.ev, dur})], {type:'application/json'}));
+    b.recs = [...(b.recs || []), {id:rid, title, at:Date.now(), dur, a:aKey, am:audio?.type || null, ev:evKey, n:L.ev.length, size:(audio?.size || 0)}];
+    await touch(b, true); ST.push(b.id); toast('✔ حُفظ تسجيل الحصة داخل السبورة – يظهر للطلاب إذا كانت السبورة منشورة لهم.'); recsList(b); }
+  const fmtDur = ms => { const s = Math.round(ms / 1000); return `${String(s / 60 | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+  function recsList(b, ro) { const recs = (b.recs || []).slice().reverse(); const o = document.createElement('div'); o.className = 'modal';
+    o.innerHTML = `<div class="mbox wide"><h3>🎧 تسجيلات الحصة – ${esc2(b.title)}</h3>${recs.length ? `<div class="sbrecs">${recs.map(r => `<div class="sbreci"><button class="btn btn-teal btn-sm" data-play="${r.id}">▶ تشغيل</button><div><b>${esc2(r.title)}</b><small class="meta">${fmtDur(r.dur)} · ${fmtTime(r.at)} · ${r.a ? '🎙️ بصوت' : 'بدون صوت'}</small></div>${ro ? '' : `<button class="ib" data-rdl="${r.id}" title="تنزيل الصوت">${IC.dl}</button><button class="ib" data-rdel="${r.id}" title="حذف">${IC.trash}</button>`}</div>`).join('')}</div>` : '<p class="meta">لا توجد تسجيلات بعد. اضغط ⏺ في أعلى السبورة لتسجيل الحصة.</p>'}<div class="cta"><button class="btn btn-line" data-x>إغلاق</button></div></div>`;
+    document.body.appendChild(o); $q('[data-x]', o).onclick = () => o.remove();
+    $qa('[data-play]', o).forEach(x => x.onclick = () => { o.remove(); playRec(b, b.recs.find(r => r.id === x.dataset.play)); });
+    $qa('[data-rdl]', o).forEach(x => x.onclick = async () => { const r = b.recs.find(q => q.id === x.dataset.rdl); const bl = r.a && await ST.getBlob(r.a); if (!bl) return toast('الصوت غير متاح.'); dlBlob(bl, `${r.title}.${/mp4/.test(bl.type) ? 'm4a' : 'webm'}`); });
+    $qa('[data-rdel]', o).forEach(x => x.onclick = async () => { if (!await confirmAction('حذف هذا التسجيل؟')) return; b.recs = b.recs.filter(r => r.id !== x.dataset.rdel); await touch(b, true); o.remove(); recsList(b); }); }
+  async function playRec(b, r) {
+    if (!r) return; toast('جارٍ تحميل التسجيل…'); let data; try { const evb = await ST.getBlob(r.ev); data = JSON.parse(await evb.text()); } catch { return toast('تعذّر تحميل التسجيل (يحتاج الإنترنت أول مرة).'); }
+    const ab = r.a ? await ST.getBlob(r.a) : null; const o = document.createElement('div'); o.className = 'sbplay';
+    o.innerHTML = `<div class="sbplaytop"><b>🎧 ${esc2(r.title)}</b><span class="sbsp"></span><button class="ib" data-pz title="ملاءمة">${IC.fit}</button><button class="ib" data-px title="إغلاق">${IC.x}</button></div><div class="sbplayhost"></div>
+      <div class="sbplaybar"><button class="btn btn-teal btn-sm" data-pp>▶</button><input type="range" min="0" max="${data.dur}" value="0" step="100" data-ps><b data-pt>00:00 / ${fmtDur(data.dur)}</b><select data-pr><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div>`;
+    document.body.appendChild(o); const host = $q('.sbplayhost', o), pb = {id:'play-' + r.id, ownerId:b.ownerId, title:r.title, mode:data.mode, pages:deep(data.start), recs:[]};
+    const view = new E.View(host, pb, {ro:true}); if (data.startPage) view.goPage(data.startPage);
+    const au = ab ? new Audio(URL.createObjectURL(ab)) : null; let idx = 0, clock = 0, playing = false, last = 0;
+    const applyTo = t => { if (t < clock) { pb.pages = deep(data.start); view.b = pb; view.layout(); view.remoteLive = null; view.clearLive(); idx = 0; view.fit(data.startPage || 0); }
+      while (idx < data.ev.length && data.ev[idx][0] <= t) { const op = data.ev[idx][1]; idx++; try { if (op.t === 'follow') view.goPage(op.pi); else if (op.t === 'live' || op.t === 'laser') { if (t - data.ev[idx - 1][0] < 1500) view.applyRemote(op); } else { view.apply(op, op.undo ? -1 : 1); if (view.remoteLive?.size) { view.remoteLive.clear(); view.clearLive(); } } } catch {} }
+      clock = t; view.render(); $q('[data-ps]', o).value = t; $q('[data-pt]', o).textContent = `${fmtDur(t)} / ${fmtDur(data.dur)}`; };
+    const loop = () => { if (!playing) return; const now = performance.now(); const t = au ? au.currentTime * 1000 : clock + (now - last) * (+$q('[data-pr]', o).value); last = now; applyTo(Math.min(t, data.dur)); if (t >= data.dur) { playing = false; $q('[data-pp]', o).textContent = '▶'; return; } requestAnimationFrame(loop); };
+    const play = () => { playing = !playing; $q('[data-pp]', o).textContent = playing ? '⏸' : '▶'; if (playing) { if (clock >= data.dur) applyTo(0); last = performance.now(); if (au) { au.currentTime = clock / 1000; au.play().catch(() => {}); } loop(); } else au?.pause(); };
+    $q('[data-pp]', o).onclick = play; $q('[data-pr]', o).onchange = e => { if (au) au.playbackRate = +e.target.value; };
+    $q('[data-ps]', o).oninput = e => { const t = +e.target.value; if (au) au.currentTime = t / 1000; applyTo(t); };
+    $q('[data-pz]', o).onclick = () => view.fit(view.cur());
+    au && (au.onended = () => { playing = false; $q('[data-pp]', o).textContent = '▶'; });
+    $q('[data-px]', o).onclick = () => { playing = false; au?.pause(); view.destroy(); o.remove(); };
+    setTimeout(() => { view.resize(); view.fit(data.startPage || 0); }, 50); }
+
   /* =========================== الطالب: عرض السبورات =========================== */
   PAGES.sboards = {roles:['student'], async render(u) {
     $('#app').innerHTML = shell(u, 'sboards', `<div class="page-h"><div><h1>🖊️ سبورات المعلم</h1><p>السبورات التي نشرها معلمك لفصلك – يمكنك فتحها ومتابعة الشرح المباشر وتنزيلها PDF.</p></div></div><div id="sbl" class="sbgrid"><p class="meta">جارٍ التحميل…</p></div>`);
@@ -455,14 +511,14 @@
     $qa('[data-v]').forEach(x => x.onclick = () => go('sbview-' + x.dataset.v)); }};
   PAGES.sbview = {roles:['student', 'teacher', 'admin'], async render(u, id) {
     teardown(); $('#app').innerHTML = `<div class="sbapp viewer" id="sbapp" dir="rtl"><div class="sbtop"><a class="ib" href="#${u.role === 'student' ? 'sboards' : 'boards'}">${IC.back}</a><b class="sbvt" id="sbvt">…</b><span class="sbsp"></span><span class="sbonair hidden" id="sblivebadge">● مباشر</span>
-      <label class="sbchk"><input type="checkbox" id="sbfollow" checked> متابعة صفحة المعلم</label><button class="ib" id="sbvp" title="السابقة">◀</button><b id="sbvpg"></b><button class="ib" id="sbvn" title="التالية">▶</button><button class="ib" id="sbvz" title="ملاءمة">${IC.fit}</button><button class="ib" id="sbvd" title="تنزيل PDF">${IC.dl}</button><button class="ib" data-cmd="full" title="ملء الشاشة">${IC.full}</button></div>
+      <label class="sbchk"><input type="checkbox" id="sbfollow" checked> متابعة صفحة المعلم</label><button class="ib" id="sbvp" title="السابقة">◀</button><b id="sbvpg"></b><button class="ib" id="sbvn" title="التالية">▶</button><button class="ib" id="sbvz" title="ملاءمة">${IC.fit}</button><button class="ib" id="sbvr" title="تسجيلات الشرح">🎧</button><button class="ib" id="sbvd" title="تنزيل PDF">${IC.dl}</button><button class="ib" data-cmd="full" title="ملء الشاشة">${IC.full}</button></div>
       <div class="sbbar hidden" id="sbbar"></div><div class="sbmain"><div class="sbpanes" id="sbpanes"></div></div></div>`;
     const b = await ST.load(id); if (!b) { $('#sbpanes').innerHTML = '<p class="err" style="padding:20px">السبورة غير متاحة (تحتاج الإنترنت لفتحها أول مرة).</p>'; return; }
     $('#sbvt').textContent = b.title; SB.boards.set(b.id, b); const host = document.createElement('div'); host.className = 'sbpane'; $('#sbpanes').appendChild(host);
     let collab = false; const view = new E.View(host, b, {ro:true, onChange:(v, op) => { if (collab) lv?.send(op); }, onStroke:(ph, pg, it) => { if (collab && SBApp._stT !== undefined) {} }, onView:() => $('#sbvpg').textContent = `${view.cur() + 1}/${b.pages.length}`});
     SB.panes = [{host, b, view}]; SB.active = 0; $('#sbvpg').textContent = `1/${b.pages.length}`;
     $('#sbvp').onclick = () => view.goPage(Math.max(0, view.cur() - 1)); $('#sbvn').onclick = () => view.goPage(Math.min(b.pages.length - 1, view.cur() + 1)); $('#sbvz').onclick = () => view.fit(view.cur());
-    $('#sbvd').onclick = () => exportPdf(b); $q('[data-cmd="full"]').onclick = () => fullscreen();
+    $('#sbvd').onclick = () => exportPdf(b); $('#sbvr').onclick = () => recsList(b, true); if ((b.recs || []).length) $('#sbvr').classList.add('on'); $q('[data-cmd="full"]').onclick = () => fullscreen();
     let lv = null; try { lv = new SBLive(b.id, m => { $q('#sblivebadge')?.classList.remove('hidden');
         if (m.t === 'follow') { if ($('#sbfollow').checked) view.goPage(m.pi); return; } if (m.t === 'end') { $q('#sblivebadge')?.classList.add('hidden'); collab = false; view.allowDraw = false; $('#sbbar').classList.add('hidden'); return; }
         if (m.t === 'perm') { collab = !!m.write; view.allowDraw = collab; $('#sbbar').classList.toggle('hidden', !collab); if (collab) { $('#sbbar').innerHTML = ['pen', 'hl', 'eraser'].map(k => `<button class="tb ${E.tool.k === k ? 'on' : ''}" data-vt="${k}" title="${t(k)}">${IC[k]}</button>`).join('') + COLORS.slice(0, 6).map(c => `<button class="sw" style="--c:${c}" data-vc="${c}"></button>`).join('') + '<span class="meta">✍️ سمح لك المعلم بالكتابة</span>'; $qa('[data-vt]').forEach(x => x.onclick = () => { E.tool.k = x.dataset.vt; $qa('[data-vt]').forEach(y => y.classList.toggle('on', y === x)); }); $qa('[data-vc]').forEach(x => x.onclick = () => { E.tool.color = x.dataset.vc; }); if (!['pen', 'hl', 'eraser'].includes(E.tool.k)) E.tool.k = 'pen'; toast('✍️ سمح لك المعلم بالكتابة على السبورة'); } return; }
