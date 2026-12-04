@@ -86,7 +86,7 @@ Cloud.pull = async function () {
   if (plans.length) DB.settings.plans = plans.map(MAP.plans.from).sort((a, b) => a.price - b.price);
   if (Cloud.uid) {
     const names = ['profiles','schemes','classes','students','exams','daily','grades','notifications','questions','tests','assignments','files','submissions','posts','comments','likes','messages','meetings'];
-    const res = await Promise.all(names.map(one));
+    const res = await Promise.all(names.map(t => one(t)));
     names.forEach((t, i) => { DB[MAP[t].local || t] = res[i].map(MAP[t].from); });
     const {data:aud} = await sb.from('audit_log').select('*').order('at', {ascending:false}).limit(1000);
     DB.audit = (aud || []).map(Cloud.mapAudit);
