@@ -244,7 +244,8 @@ exp({id:'pend', subject:'phys', grade:'10', unit:'الحركة الدورية', 
       c.strokeStyle = getComputedStyle(document.body).getPropertyValue('--ink') || '#123'; c.lineWidth = 2 * k; c.beginPath(); c.moveTo(ox, oy); c.lineTo(x, y); c.stroke();
       const gr = c.createRadialGradient(x - 5 * k, y - 5 * k, 2, x, y, 16 * k); gr.addColorStop(0, '#ffe066'); gr.addColorStop(1, '#c9a227'); c.fillStyle = gr; c.beginPath(); c.arc(x, y, 14 * k, 0, 7); c.fill();
       c.fillStyle = '#888'; c.font = `${11 * k}px Cairo`; c.fillText(`θ = ${(s.th * 180 / Math.PI).toFixed(1)}°`, 8 * k, H - 8 * k); };
-    const loop = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (st.run && !drag) { for (let i = 0; i < 20; i++) s = LE.pendulumStep(s, dt / 20, st.L, st.g); if (PSIM) PSIM.s = s; }
+    const loop = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (!PSIM || PSIM.key !== `${st.L}|${st.g}`) { PSIM = {key:`${st.L}|${st.g}`, s:{th:st.th0 * Math.PI / 180, w:0, t:0}}; s = PSIM.s; gm = geo(); } if (st.run && !drag) { for (let i = 0; i < 20; i++) s = LE.pendulumStep(s, dt / 20, st.L, st.g); if (PSIM) PSIM.s = s; }
       if (st.sw) { st.swT = (performance.now() - st.sw) / 1000; const e = root.querySelector('[data-sw]'); if (e) e.textContent = st.swT.toFixed(2) + ' s'; }
       draw(); if (cv.isConnected) raf = requestAnimationFrame(loop); };
     raf = requestAnimationFrame(loop);
@@ -291,11 +292,12 @@ exp({id:'proj', subject:'phys', grade:'11', unit:'الحركة في بعدين',
       c.fillStyle = '#8d99ae'; c.fillRect(X(0) - 6 * k, Y(st.h0), 12 * k, Y(0) - Y(st.h0)); const a = st.ang * Math.PI / 180; c.strokeStyle = '#495057'; c.lineWidth = 7 * k; c.beginPath(); c.moveTo(X(0), Y(st.h0)); c.lineTo(X(0) + 26 * k * Math.cos(a), Y(st.h0) - 26 * k * Math.sin(a)); c.stroke();
       if (trail) { const p = LE.projectile(st.v0, st.ang, st.h0); c.strokeStyle = '#c9a227'; c.lineWidth = 2 * k; c.setLineDash([5 * k, 4 * k]); c.beginPath(); for (let s = 0; s <= Math.min(t, p.T); s += p.T / 80) { const q = p.at(s); s ? c.lineTo(X(q.x), Y(q.y)) : c.moveTo(X(q.x), Y(q.y)); } c.stroke(); c.setLineDash([]);
         const q = p.at(Math.min(t, p.T)); c.fillStyle = '#0f9b8e'; c.beginPath(); c.arc(X(q.x), Y(Math.max(0, q.y)), 6 * k, 0, 7); c.fill(); } };
-    draw(st.shot ? 99 : 0, !!st.shot);
-    root._fire = () => { cancelAnimationFrame(raf); t0 = null; const p = LE.projectile(st.v0, st.ang, st.h0); let lastQ = {x:0, y:st.h0}, tl = 0;
+    draw(st.shot ? 99 : 0, !!st.shot); let flying = false;
+    root._redraw = () => { if (!flying) draw(st.shot ? 99 : 0, !!st.shot); };
+    root._fire = () => { cancelAnimationFrame(raf); t0 = null; flying = true; const p = LE.projectile(st.v0, st.ang, st.h0); let lastQ = {x:0, y:st.h0}, tl = 0;
       const step = now => { if (t0 == null) t0 = now; const t = (now - t0) / 1000 * 1.5; tl = t; draw(t, true);
         if (t < p.T && cv.isConnected) raf = requestAnimationFrame(step);
-        else { const Rm = p.at(p.T).x; st.shot = {Rm}; const hit = Math.abs(Rm - st.target) <= 1; if (hit) st.hits++;
+        else { flying = false; const Rm = p.at(p.T).x; st.shot = {Rm}; const hit = Math.abs(Rm - st.target) <= 1; if (hit) st.hits++;
           ctx.record({'v₀ (m/s)':st.v0, 'θ (°)':st.ang, 'h₀ (m)':st.h0, 'المدى (m)':Rm.toFixed(2), 'H (m)':p.H.toFixed(2), 'زمن التحليق (s)':p.T.toFixed(2), 'الهدف (m)':st.target, 'إصابة':hit ? '✔' : '✘'});
           hit ? ctx.ok('إصابة مباشرة! 🎯') : ctx.warn(`سقط على بعد ${Rm.toFixed(1)} m والهدف ${st.target} m. ${Rm < st.target ? 'زِد' : 'قلّل'} المدى – استخدم R = v₀² sin2θ ÷ g.`); ctx.refresh(); } };
       raf = requestAnimationFrame(step); };
@@ -381,11 +383,16 @@ PAGES.labs = {roles:['teacher', 'admin', 'student'], render(user) {
   const tab = UI.sel.labTab || 'chem', stu = user.role === 'student', me = stu ? labMe() : null, rs = runsOf(user);
   const asg = stu ? DB.labAssign.filter(a => a.classId === me?.classId) : DB.labAssign.filter(a => user.role === 'admin' || a.teacherId === user.id);
   const card = e => { const done = stu && rs.some(r => r.expId === e.id);
-    return `<a class="card lcard" href="#lab-${e.id}"><div class="lci">${e.icon}</div><div><b>${esc(e.title)}</b><div class="meta">الصف ${e.grade} · ${esc(e.unit)} · ${esc(e.lesson)}</div></div>${done ? '<span class="tag c-teal">✓</span>' : ''}</a>`; };
+    return `<a class="card lcard" href="#lab-${e.id}"><div class="lci">${e.icon}</div><div><b>${esc(e.title)}</b><div class="meta">${esc(e.lesson)}<span class="lgr">الصف ${e.grade}</span></div></div>${done ? '<span class="tag c-teal">✓</span>' : ''}</a>`; };
   const pts = rs.reduce((a, r) => a + (r.teacherScore ?? r.score), 0);
   const tabs = [['chem', '⚗️ مختبر الكيمياء'], ['phys', '⚛️ مختبر الفيزياء'], ['mine', stu ? '📒 تجاربي وإنجازاتي' : '📒 نتائج الطلاب'], ...(stu ? [] : [['teach', '🧑‍🏫 لوحة المعلم']])];
   let body = '';
-  if (tab === 'chem' || tab === 'phys') body = `<div class="grid g2">${EXPS.filter(e => e.subject === tab).map(card).join('')}</div>`;
+  if (tab === 'chem' || tab === 'phys') { const g = UI.sel.labGrade || 'all', q = (UI.sel.labQ || '').trim(), all = EXPS.filter(e => e.subject === tab), grades = [...new Set(all.map(e => e.grade))].sort();
+    const list = all.filter(e => (g === 'all' || e.grade === g) && (!q || (e.title + ' ' + e.unit + ' ' + e.lesson).includes(q))).sort((a, b) => a.grade.localeCompare(b.grade) || a.unit.localeCompare(b.unit, 'ar')), units = [...new Set(list.map(e => e.unit))];
+    const soon = tab === 'chem' ? 'الخلايا الجلفانية المتقدمة وجهود الاختزال القياسية (موجودة جزئيًا ضمن تجربة الخلية الجلفانية)، التفاعلات العضوية الأساسية' : 'الشغل والطاقة، المجال الكهربائي والمغناطيسي، المحركات والمولدات، المرايا الكروية، التداخل والحيود، الصوت';
+    body = `<div class="lfilter"><input class="inp" id="lq" placeholder="🔍 ابحث عن تجربة أو درس…" value="${esc(q)}">${[['all', 'كل الصفوف'], ...grades.map(x => [x, 'الصف ' + x])].map(([v, l]) => `<button class="chip ${g === v ? 'on' : ''}" data-lg="${v}">${l}</button>`).join('')}<span class="meta">${list.length} من ${all.length} تجربة</span></div>
+      ${units.map(u => `<h4 class="lunit">${esc(u)}</h4><div class="grid g2">${list.filter(e => e.unit === u).map(card).join('')}</div>`).join('') || '<p class="empty">لا توجد تجارب مطابقة.</p>'}
+      <p class="meta" style="margin-top:14px">🛠 قيد التطوير (غير متاحة بعد): ${soon}.</p>`; }
   else if (tab === 'mine' && stu) body = `<div class="grid g3" style="margin-bottom:14px">${statCard(I.flask, 'c-teal', rs.length, 'تجارب منجزة')}${statCard(I.grade, 'c-gold', fx(pts, 1), 'مجموع النقاط')}${statCard(I.check, 'c-navy', BADGES.filter(b => b[2](rs)).length + ' / ' + BADGES.length, 'الشارات')}</div>
     <div class="card"><h3>الشارات</h3><div class="lbadges">${BADGES.map(b => `<span class="lbadge ${b[2](rs) ? 'on' : ''}">${b[1]}</span>`).join('')}</div></div>
     <div class="card" style="margin-top:14px"><h3>تجاربي السابقة</h3>${runsTable(rs, user)}</div>`;
@@ -397,6 +404,8 @@ PAGES.labs = {roles:['teacher', 'admin', 'student'], render(user) {
     <div class="tabs">${tabs.map(([k, n]) => `<button data-lb="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}
     <p class="meta" style="margin-top:14px">ℹ ${SAFE_VIRTUAL} النماذج الحسابية موضّحة في كل تجربة، والنتائج محسوبة من القوانين وليست قياسات معملية حقيقية.</p>`);
   $$('[data-lb]').forEach(b => b.onclick = () => { UI.sel.labTab = b.dataset.lb; route(); });
+  $$('[data-lg]').forEach(b => b.onclick = () => { UI.sel.labGrade = b.dataset.lg; route(); });
+  $('#lq') && ($('#lq').oninput = ev => { clearTimeout(UI.labQT); UI.labQT = setTimeout(() => { UI.sel.labQ = ev.target.value; route(); const i = $('#lq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); });
   $$('[data-rv]').forEach(b => b.onclick = () => labReport(DB.labRuns.find(r => r.id === b.dataset.rv), 'view'));
   $$('[data-pr]').forEach(b => b.onclick = () => labReport(DB.labRuns.find(r => r.id === b.dataset.pr), 'print'));
   $$('[data-cert]').forEach(b => b.onclick = () => labReport(DB.labRuns.find(r => r.id === b.dataset.cert), 'cert'));
@@ -438,6 +447,28 @@ function bindTeacherBoard(user) {
 }
 
 /* ---------- صفحة التجربة: الهدف ← السلامة ← الأدوات ← التنفيذ ← الأسئلة ← التحليل والتقرير ---------- */
+/* ---------- تحديث سلس: مقارنة DOM وترقيع ما تغيّر فقط (لا يُعاد بناء الصفحة ولا تنقطع حركة المنزلق) ---------- */
+let LAB_DRAG = null; document.addEventListener('pointerup', () => { LAB_DRAG = null; }); document.addEventListener('pointercancel', () => { LAB_DRAG = null; });
+function labMorph(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b); return; }
+  if (a.nodeType === 3 || a.nodeType === 8) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  if (a.nodeType !== 1 || a.nodeName === 'CANVAS' || a.hasAttribute('data-keep')) return;
+  for (const {name} of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const {name, value} of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  if (a.nodeName === 'INPUT') { if (a.type === 'checkbox' || a.type === 'radio') a.checked = b.hasAttribute('checked');
+    else if (a !== LAB_DRAG && !(a === document.activeElement && a.type !== 'range') && b.hasAttribute('value') && a.value !== b.getAttribute('value')) a.value = b.getAttribute('value'); }
+  if (a.nodeName === 'TEXTAREA') return;
+  const ac = [...a.childNodes], bc = [...b.childNodes];
+  bc.forEach((n, i) => i < ac.length ? labMorph(ac[i], n) : a.appendChild(n));
+  for (let i = bc.length; i < ac.length; i++) ac[i].remove();
+  if (a.nodeName === 'SELECT') { const o = [...b.options].find(x => x.hasAttribute('selected')); if (o && a.value !== o.value) a.value = o.value; }
+}
+function labPatch(el, html) { const n = el.cloneNode(false); n.innerHTML = html; const ac = [...el.childNodes], bc = [...n.childNodes];
+  bc.forEach((x, i) => i < ac.length ? labMorph(ac[i], x) : el.appendChild(x)); for (let i = bc.length; i < ac.length; i++) ac[i].remove(); }
+// كل منزلق يحصل تلقائيًا على زرّي (− / +) بخطوة واحدة مع الضغط المستمر
+const labEnhance = html => html.replace(/<input([^>]*type="range"[^>]*)>/g, '<div class="lrg"><button type="button" class="lstp" data-stp="-1" aria-label="إنقاص">−</button><input$1><button type="button" class="lstp" data-stp="1" aria-label="زيادة">+</button></div>');
+const labFill = root => root.querySelectorAll('input[type=range]').forEach(i => i.style.setProperty('--p', ((+i.value - +i.min) / ((+i.max - +i.min) || 1) * 100) + '%'));
+
 const STAGES = ['الهدف', 'السلامة', 'الأدوات', 'التنفيذ', 'الأسئلة', 'التحليل والتقرير'];
 PAGES.lab = {roles:['teacher', 'admin', 'student'], render(user, arg) {
   const [eid, aid] = decodeURIComponent(arg || '').split('~'), e = EXPS.find(x => x.id === eid); if (!e) return go('labs');
@@ -447,7 +478,9 @@ PAGES.lab = {roles:['teacher', 'admin', 'student'], render(user, arg) {
   if (S.st) { S.st.sw = null; } PSIM = null;
   const persist = () => { try { localStorage.setItem(key, JSON.stringify(S)); } catch {} };
   const msgs = [];
-  const ctx = {record:row => { S.rows.push(row); S.log.push({t:Date.now(), m:'تسجيل قياس'}); }, rows:() => S.rows, warn:m => { S.warns.push(m); msgs.push(['warn', m]); }, ok:m => msgs.push(['ok', m]), save:persist, refresh:() => draw()};
+  const ctx = {record:row => { S.rows.push(row); S.log.push({t:Date.now(), m:'تسجيل قياس'}); }, rows:() => S.rows, warn:m => { S.warns.push(m); msgs.push(['warn', m]); }, ok:m => msgs.push(['ok', m]), save:persist, refresh:() => (S.stage === 3 && $('[data-sim]') ? update() : draw())};
+  const rowsInner = () => `<h3>جدول القياسات (${S.rows.length})</h3>${S.rows.length ? `<div class="tbl"><table class="t"><thead><tr><th>#</th>${Object.keys(S.rows[0]).map(k => `<th>${esc(k)}</th>`).join('')}<th></th></tr></thead><tbody>${S.rows.map((r, i) => `<tr><td>${i + 1}</td>${Object.keys(S.rows[0]).map(k => `<td>${esc(String(r[k] ?? ''))}</td>`).join('')}<td><button class="ib" data-delr="${i}" title="حذف">${I.x}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">لم تسجل قياسات بعد.</p>'}
+      <div class="cta" style="margin-top:10px"><button class="btn btn-teal" data-next ${S.rows.length >= e.minRec ? '' : 'disabled'}>التالي: الأسئلة ←</button>${S.rows.length < e.minRec ? `<span class="meta">سجّل ${e.minRec} قياسات على الأقل</span>` : ''}<button class="btn btn-line btn-sm" data-restart>إعادة التجربة من البداية</button></div>`;
   const draw = () => {
     persist(); const st = S.stage;
     const head = `<div class="page-h"><div><a class="meta" href="#labs">← المختبرات</a><h1>${e.icon} ${esc(e.title)}</h1><p>${e.subject === 'chem' ? 'الكيمياء' : 'الفيزياء'} · الصف ${e.grade} · ${esc(e.unit)} · ${esc(e.lesson)}${asg ? ` · <span class="tag c-gold">مطلوبة – ${asg.points} درجة</span>` : ''}</p></div></div>
@@ -457,11 +490,10 @@ PAGES.lab = {roles:['teacher', 'admin', 'student'], render(user, arg) {
     if (st === 1) body = `<div class="card lsafe"><h3>⚠ احتياطات السلامة</h3><ul class="lul">${e.safety.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="meta">${SAFE_VIRTUAL}</p></div>`;
     if (st === 2) body = `<div class="grid g2">${e.tools.map(([n, d]) => `<div class="card"><b>${esc(n)}</b><p class="meta">${esc(d)}</p></div>`).join('')}</div>`;
     if (st < 3) body += `<div class="cta" style="margin-top:12px"><button class="btn btn-teal" data-next>التالي: ${STAGES[st + 1]} ←</button></div>`;
-    if (st === 3) body = `<div class="lrun"><div class="card lsim" data-sim>${e.view(S.st)}</div>
-      <aside class="card lai"><div class="laih">🤖 ${LabAssistant.name}</div><div class="laim" data-msgs>${msgs.map(([k, m]) => `<div class="lmsg ${k}">${esc(m)}</div>`).join('') || `<div class="lmsg">${esc(LabAssistant.intro)}</div>`}</div>
+    if (st === 3) body = `<div class="lrun"><div class="card lsim"><div class="lfb" data-fb></div><div data-sim>${labEnhance(e.view(S.st))}</div></div>
+      <aside class="card lai"><div class="laih">🤖 ${LabAssistant.name}</div><div class="laim" data-msgs>${msgs.map(([k, m]) => `<div class="lmsg ${k}">${esc(m)}</div>`).join('') || `<div class="lmsg intro">${esc(LabAssistant.intro)}</div>`}</div>
         <div class="cta"><button class="btn btn-line btn-sm" data-ai="hint">💡 تلميح (${Math.min(S.hints, e.hints.length)}/${e.hints.length})</button><button class="btn btn-line btn-sm" data-ai="why">لماذا هذه النتيجة؟</button><button class="btn btn-line btn-sm" data-ai="tools">الأدوات</button></div></aside></div>
-      <div class="card" style="margin-top:12px"><h3>جدول القياسات (${S.rows.length})</h3>${S.rows.length ? `<div class="tbl"><table class="t"><thead><tr><th>#</th>${Object.keys(S.rows[0]).map(k => `<th>${esc(k)}</th>`).join('')}<th></th></tr></thead><tbody>${S.rows.map((r, i) => `<tr><td>${i + 1}</td>${Object.keys(S.rows[0]).map(k => `<td>${esc(String(r[k] ?? ''))}</td>`).join('')}<td><button class="ib" data-delr="${i}" title="حذف">${I.x}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">لم تسجل قياسات بعد.</p>'}
-      <div class="cta" style="margin-top:10px"><button class="btn btn-teal" data-next ${S.rows.length >= e.minRec ? '' : 'disabled'}>التالي: الأسئلة ←</button>${S.rows.length < e.minRec ? `<span class="meta">سجّل ${e.minRec} قياسات على الأقل</span>` : ''}<button class="btn btn-line btn-sm" data-restart>إعادة التجربة من البداية</button></div></div>`;
+      <div class="card lrows" style="margin-top:12px" data-rows>${rowsInner()}</div>`;
     if (st === 4) body = `<div class="card">${e.questions.map((q, i) => `<div class="lq"><b>${i + 1}. ${esc(q.q)}</b><div class="xop">${q.o.map((o, j) => `<label class="${S.ans[i] === j ? 'on' : ''}"><input type="radio" name="lq${i}" value="${j}" ${S.ans[i] === j ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div></div>`).join('')}
       <div class="cta"><button class="btn btn-teal" data-next ${Object.keys(S.ans).length === e.questions.length ? '' : 'disabled'}>التالي: التحليل ←</button></div></div>`;
     if (st === 5) { const sc = score(e, S, asg); body = `<div class="card"><h3>تحليل النتائج</h3><p>${esc(e.explain(S.st))}</p>
@@ -472,19 +504,19 @@ PAGES.lab = {roles:['teacher', 'admin', 'student'], render(user, arg) {
     $('#app').innerHTML = shell(user, 'labs', head + body);
     S.maxStage = Math.max(S.maxStage || 0, st);
     const sim = $('[data-sim]');
-    if (sim) { e.mount?.(S.st, sim, ctx); e.draw?.(S.st, sim, !!S.st.reveal, S.rows);
-      sim.querySelectorAll('[data-k]').forEach(i => i.addEventListener(i.type === 'range' ? 'input' : 'change', () => { e.act(S.st, {k:i.dataset.k, v:i.value}, ctx); if (i.type === 'range') { const y = scrollY; draw(); scrollTo(0, y); } else draw(); }));
-      sim.querySelectorAll('[data-v],[data-add],[data-act]').forEach(b => b.onclick = () => { const r = e.act(S.st, {v:b.dataset.v, add:b.dataset.add, act:b.dataset.act}, ctx, sim); if (r === 'fire') { sim._fire?.(); return; } const y = scrollY; draw(); scrollTo(0, y); }); }
-    $$('[data-stg]').forEach(b => b.onclick = () => { S.stage = +b.dataset.stg; draw(); });
-    $('[data-next]') && ($('[data-next]').onclick = () => { S.stage++; draw(); });
+    if (sim) { e.mount?.(S.st, sim, ctx); e.draw?.(S.st, sim, !!S.st.reveal, S.rows); labFill(sim); bindSim(sim); }
+    $('[data-rows]') && ($('[data-rows]').onclick = ev => { const d = ev.target.closest('[data-delr]'); if (d) { S.rows.splice(+d.dataset.delr, 1); update(); }
+      const n = ev.target.closest('[data-next]'); if (n && !n.disabled) { S.stage++; draw(); scrollTo(0, 0); }
+      const r = ev.target.closest('[data-restart]'); if (r) restart(); });
+    $$('[data-stg]').forEach(b => b.onclick = () => { S.stage = +b.dataset.stg; draw(); scrollTo(0, 0); });
+    $$('[data-next]').forEach(b => { if (!b.closest('[data-rows]')) b.onclick = () => { S.stage++; draw(); scrollTo(0, 0); }; });
     $$('[data-ai]').forEach(b => b.onclick = () => { const k = b.dataset.ai, box = $('[data-msgs]'); let m;
       if (k === 'hint') { m = e.hints[Math.min(S.hints, e.hints.length - 1)]; S.hints = Math.min(S.hints + 1, e.hints.length); }
       if (k === 'why') m = e.explain(S.st); if (k === 'tools') m = e.tools.map(([n, d]) => `${n}: ${d}`).join(' • ');
       box.insertAdjacentHTML('beforeend', `<div class="lmsg">${esc(m)}</div>`); box.scrollTop = box.scrollHeight; b.innerHTML = k === 'hint' ? `💡 تلميح (${S.hints}/${e.hints.length})` : b.innerHTML; persist(); });
-    $$('[data-delr]').forEach(b => b.onclick = () => { S.rows.splice(+b.dataset.delr, 1); draw(); });
     $$('.lq input').forEach(i => i.onchange = () => { S.ans[+i.name.slice(2)] = +i.value; draw(); });
     $('[data-concl]') && ($('[data-concl]').oninput = ev => { S.concl = ev.target.value; persist(); });
-    $$('[data-restart]').forEach(b => b.onclick = async () => { if (!await confirmAction('بدء التجربة من جديد؟ ستُمسح القياسات الحالية.')) return; S = {v:2, stage:3, st:e.init(), rows:[], hints:0, warns:[], ans:{}, log:[], maxStage:3}; draw(); });
+    $$('[data-restart]').forEach(b => { if (!b.closest('[data-rows]')) b.onclick = restart; });
     $('[data-print]') && ($('[data-print]').onclick = () => labReport({expId:e.id, studentId:user.studentId, data:{rows:S.rows, ans:S.ans, concl:S.concl, warns:S.warns, explain:e.explain(S.st)}, ...score(e, S, asg), hints:S.hints, at:Date.now()}, 'print'));
     $('[data-save]') && ($('[data-save]').onclick = () => { if (!guardWrite(user)) return; const me = labMe(); if (!me) return toast('حساب الطالب غير مرتبط.');
       const sc = score(e, S, asg), prev = asg && DB.labRuns.find(r => r.assignmentId === asg.id && r.studentId === me.id);
@@ -492,8 +524,33 @@ PAGES.lab = {roles:['teacher', 'admin', 'student'], render(user, arg) {
       if (prev) Object.assign(prev, run); else DB.labRuns.push(run);
       DB.notifications.push({id:uid('n'), to:me.teacherId, text:`${me.name} أنجز تجربة «${e.title}»`, at:Date.now(), by:me.id}); save(); try { localStorage.removeItem(key); } catch {}
       toast('تم حفظ التقرير ✔'); UI.sel.labTab = 'mine'; go('labs'); });
-    for (const [k, m] of msgs.splice(0)) toast(m.slice(0, 120));
+    showMsgs();
   };
+  const restart = async () => { if (!await confirmAction('بدء التجربة من جديد؟ ستُمسح القياسات الحالية.')) return; PSIM = null; S = {v:2, stage:3, st:e.init(), rows:[], hints:0, warns:[], ans:{}, log:[], maxStage:3}; draw(); };
+  let fbT;
+  const showMsgs = () => { const box = $('[data-msgs]'), fb = $('[data-fb]'); const list = msgs.splice(0); if (!list.length) return;
+    if (box) { if (box.querySelector('.lmsg.intro')) box.innerHTML = ''; list.forEach(([k, m]) => box.insertAdjacentHTML('beforeend', `<div class="lmsg ${k} new">${esc(m)}</div>`)); box.scrollTop = box.scrollHeight; }
+    if (fb) { const [k, m] = list[list.length - 1]; fb.className = 'lfb show ' + k; fb.textContent = (k === 'warn' ? '⚠ ' : '✔ ') + m; clearTimeout(fbT); fbT = setTimeout(() => fb.className = 'lfb', 6000); }
+    else list.forEach(([, m]) => toast(m.slice(0, 120))); };
+  const update = () => { persist(); const sim = $('[data-sim]'); if (!sim) return draw();
+    labPatch(sim, labEnhance(e.view(S.st))); labFill(sim); e.draw?.(S.st, sim, !!S.st.reveal, S.rows); sim._redraw?.();
+    const rc = $('[data-rows]'); if (rc) labPatch(rc, rowsInner()); showMsgs(); };
+  const bindSim = sim => { let raf = 0, hold;
+    const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); };
+    sim.addEventListener('input', ev => { const i = ev.target; if (!i.matches?.('input[type=range][data-k]')) return; i.style.setProperty('--p', ((+i.value - +i.min) / ((+i.max - +i.min) || 1) * 100) + '%'); e.act(S.st, {k:i.dataset.k, v:i.value}, ctx, sim); later(); });
+    sim.addEventListener('change', ev => { const i = ev.target; if (!i.matches?.('[data-k]') || i.type === 'range') return; e.act(S.st, {k:i.dataset.k, v:i.value}, ctx, sim); update(); });
+    const step = b => { const i = b.parentNode.querySelector('input[type=range]'); if (!i || i.disabled) return; const d = +i.step || 1, v = Math.max(+i.min, Math.min(+i.max, +i.value + +b.dataset.stp * d));
+      if (+i.value === v) return; i.value = +v.toFixed(6); i.dispatchEvent(new Event('input', {bubbles:true})); };
+    const stop = () => { clearTimeout(hold); clearInterval(hold); hold = null; LAB_DRAG = null; };
+    sim.addEventListener('pointerdown', ev => { const r = ev.target.closest('input[type=range]'); if (r) LAB_DRAG = r;
+      const b = ev.target.closest('[data-stp]'); if (!b) return; ev.preventDefault(); step(b); hold = setTimeout(() => { hold = setInterval(() => step(b), 60); }, 380); });
+    ['pointerup', 'pointercancel'].forEach(t => sim.addEventListener(t, stop));
+    sim.addEventListener('pointerleave', ev => { if (hold) stop(); });
+    sim.addEventListener('keydown', ev => { const b = ev.target.closest('[data-stp]'); if (b && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); step(b); } });
+    sim.addEventListener('click', ev => { if (ev.target.closest('[data-stp]')) return;
+      const b = ev.target.closest('[data-v],[data-add],[data-act],[data-set]'); if (!b || b.disabled || !sim.contains(b)) return;
+      let a; if (b.dataset.set) { const [k, ...v] = b.dataset.set.split('='); a = {k, v:v.join('=')}; } else a = {v:b.dataset.v, add:b.dataset.add, act:b.dataset.act};
+      const r = e.act(S.st, a, ctx, sim); if (r === 'fire') { sim._fire?.(); return; } update(); }); };
   draw();
 }};
 function score(e, S, asg) {
