@@ -5,7 +5,7 @@
    البيانات في هذه النسخة تُحفظ على الجهاز (وضع محلي).
    مخطط قاعدة البيانات السحابية في supabase/schema.sql
    ========================================================= */
-const APP = {version:'1.1.0', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
+const APP = {version:'1.2.0', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
 
 /* ---------- Icons ---------- */
 const sv = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -206,6 +206,7 @@ async function seed() {
   if (typeof seedCourses === 'function') seedCourses(db, T);
   if (typeof seedSchools === 'function') await seedSchools(db, T, T2);
   if (typeof seedExams === 'function') seedExams(db);
+  if (typeof seedLabs === 'function') seedLabs(db);
   db.activity.unshift({at:Date.now(), text:'تم إنشاء البيانات التجريبية للمنصة', by:'u_admin'});
   return db;
 }
@@ -312,3 +313,5 @@ function downloadFile(name, text, type) {
   catch { toast('التنزيل غير متاح هنا.'); }
 }
 const UI = {sel:{}};   // يتذكر الفصل المختار بين الصفحات
+
+try { console.info('%cHABIB EDU%c © Mr. Habib Ouda – حبيب عودة. جميع الحقوق محفوظة. يُمنع نسخ الكود أو إعادة استخدامه دون إذن.', 'font-weight:bold;color:#0B1F4B;font-size:14px', 'color:#555'); } catch {}

@@ -1,4 +1,6 @@
 'use strict';
+/* HABIB EDU – © 2024–2026 Mr. Habib Ouda (أ. حبيب محمد عوده). جميع الحقوق محفوظة.
+   يُمنع نسخ هذا الكود أو تعديله أو إعادة نشره أو استخدامه تجاريًا كليًا أو جزئيًا دون إذن كتابي من المالك. انظر LICENSE. */
 const STAT = {present:['حاضر','c-teal'], absent:['غائب','c-red'], late:['متأخر','c-amber']};
 const pickClass = (user, wanted) => { const cs = Data.classes(user); return cs.find(c => c.id === wanted) || cs.find(c => c.id === UI.sel.cls) || cs[0] || null; };
 

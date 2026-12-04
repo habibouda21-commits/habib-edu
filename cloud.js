@@ -1,4 +1,6 @@
 'use strict';
+/* HABIB EDU – © 2024–2026 Mr. Habib Ouda (أ. حبيب محمد عوده). جميع الحقوق محفوظة.
+   يُمنع نسخ هذا الكود أو تعديله أو إعادة نشره أو استخدامه تجاريًا كليًا أو جزئيًا دون إذن كتابي من المالك. انظر LICENSE. */
 /* =========================================================
    HABIB EDU – طبقة الاتصال بالسحابة (Supabase)
    تعمل تلقائيًا عند فتح المنصة من رابطها المستضاف.
@@ -77,8 +79,9 @@ Cloud.err = e => { const m = e?.message || String(e); if (/حد الباقة/.te
 Cloud.pull = async function () {
   const sb = Cloud.sb; const {data:{session}} = await sb.auth.getSession();
   DB = emptyDB(); Cloud.snap = {}; Cloud.uid = session?.user?.id || null;
-  const one = async t => { const {data, error} = await sb.from(t).select('*').limit(10000); if (error) throw error; return data; };
-  const [settings, plans] = await Promise.all([one('settings'), one('plans')]);
+  const one = async (t, cols = '*') => { const {data, error} = await sb.from(t).select(cols).limit(10000); if (error) throw error; return data; };
+  // الزائر غير المسجل يقرأ الإعدادات العامة فقط (بدون رابط/مفتاح خادم TURN)
+  const [settings, plans] = await Promise.all([one('settings', session ? '*' : 'id,subscriptions_enabled,currency,trial_days,payment_info,site'), one('plans')]);
   if (settings[0]) Object.assign(DB.settings, MAP.settings.from(settings[0]));
   if (plans.length) DB.settings.plans = plans.map(MAP.plans.from).sort((a, b) => a.price - b.price);
   if (Cloud.uid) {
