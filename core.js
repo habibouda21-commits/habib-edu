@@ -5,7 +5,7 @@
    البيانات في هذه النسخة تُحفظ على الجهاز (وضع محلي).
    مخطط قاعدة البيانات السحابية في supabase/schema.sql
    ========================================================= */
-const APP = {version:'1.3.0', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
+const APP = {version:'1.4.0', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
 
 /* ---------- Icons ---------- */
 const sv = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
