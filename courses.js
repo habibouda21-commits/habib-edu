@@ -124,7 +124,7 @@ PAGES.courses = {roles:['teacher', 'admin'], render(user) {
   const card = c => { const ls = C.lessons(c.id).length, m = C.members(c).length, p = C.pending(c).length;
     return `<a class="ccard" href="#course-${c.id}"><div class="cover" style="${C.cover(c)}">${I.course}<b>${esc(c.title)}</b><span>${esc([c.grade, c.subject].filter(Boolean).join(' · '))}</span></div>
       <div class="cb"><div class="tags"><span class="tag ${c.published ? 'c-teal' : 'c-navy'}">${c.published ? 'منشورة' : 'مسودة'}</span>${p ? `<span class="tag c-gold">${p} طلب اشتراك</span>` : ''}${c.price ? `<span class="tag c-navy">${esc(c.price)}</span>` : ''}</div>
-      <p class="meta">${ls} درس · ${m} طالب${c.classId ? ' · ' + esc(DB.classes.find(x => x.id === c.classId)?.section || '') : ''}</p></div></a>`; };
+      <p class="meta">${nn(ls,'درس')} · ${nn(m,'طالب')}${c.classId ? ' · ' + esc(DB.classes.find(x => x.id === c.classId)?.section || '') : ''}</p></div></a>`; };
   const inner = `<div class="page-h"><div><h1>الدورات</h1><p>رتّب شرحك في دورات ودروس: فيديو، شرح مكتوب، ملفات وروابط – ويتابع كل طالب تقدمه.</p></div><button class="btn btn-teal" id="cnew">+ دورة جديدة</button></div>
   ${list.length ? `<div class="cgrid">${list.map(card).join('')}</div>` : `<div class="card" style="text-align:center"><p class="empty">لا توجد دورات بعد.</p><p class="meta">مثال: «مراجعة الوحدة الأولى – الصف العاشر» واربطها بفصلك ليفتحها كل طلابه، أو اتركها بالاشتراك ليطلبها الطالب وتوافق أنت.</p></div>`}`;
   $('#app').innerHTML = shell(user, 'courses', inner);
@@ -165,7 +165,7 @@ PAGES.course = {roles:['teacher', 'admin'], render(user, id) {
     : '<p class="empty">لا توجد دروس بعد – أضف أول درس.</p>';
   const studentsHtml = `${pend.length ? `<h4 class="sh">طلبات اشتراك بانتظار موافقتك</h4><ul class="list">${pend.map(e => { const s = DB.students.find(x => x.id === e.studentId); return `<li><div><b>${esc(s?.name || '—')}</b><div class="meta">${fmtTime(e.at)}</div></div><div class="acts"><button class="btn btn-teal btn-sm" data-ok="${e.id}">قبول</button><button class="btn btn-line btn-sm" data-no="${e.id}">رفض</button></div></li>`; }).join('')}</ul>` : ''}
     <h4 class="sh">الطلاب المشتركون (${mem.length})${cls ? ` <span class="meta">– يشمل كل طلاب ${esc(cls.section)} تلقائيًا</span>` : ''}</h4>
-    ${mem.length ? `<ul class="list">${mem.map(s => { const p = C.progress(c, s.id), e = C.enr(c.id, s.id); return `<li><div style="flex:1"><b>${esc(s.name)}</b><div class="meta">${p.done} / ${p.total} درس</div>${pbar(p.pct)}</div>${e && e.status === 'active' ? `<button class="ib" data-rm="${e.id}" title="إلغاء الاشتراك">${I.x}</button>` : ''}</li>`; }).join('')}</ul>` : '<p class="empty">لا يوجد طلاب مشتركون بعد.</p>'}
+    ${mem.length ? `<ul class="list">${mem.map(s => { const p = C.progress(c, s.id), e = C.enr(c.id, s.id); return `<li><div style="flex:1"><b>${esc(s.name)}</b><div class="meta">${p.done} / ${nn(p.total,'درس',1)}</div>${pbar(p.pct)}</div>${e && e.status === 'active' ? `<button class="ib" data-rm="${e.id}" title="إلغاء الاشتراك">${I.x}</button>` : ''}</li>`; }).join('')}</ul>` : '<p class="empty">لا يوجد طلاب مشتركون بعد.</p>'}
     <div class="cta" style="margin-top:12px"><button class="btn btn-line btn-sm" id="cadd">+ إضافة طالب</button><button class="btn btn-line btn-sm" id="caddc">+ إضافة فصل كامل</button></div>`;
   const inner = `<div class="page-h"><div><a class="meta" href="#courses">← الدورات</a><h1>${esc(c.title)}</h1><p>${esc([c.grade, c.subject, c.price].filter(Boolean).join(' · '))}</p></div>
     <div class="cta"><span class="tag ${c.published ? 'c-teal' : 'c-navy'}">${c.published ? 'منشورة' : 'مسودة'}</span><button class="btn btn-line btn-sm" id="cpub">${c.published ? 'إخفاء عن الطلاب' : 'نشر للطلاب'}</button><a class="btn btn-line btn-sm" href="#learn-${c.id}">معاينة كطالب</a><button class="btn btn-line btn-sm" id="cedit">تعديل</button><button class="btn btn-line btn-sm" id="cdel">حذف</button></div></div>
@@ -188,7 +188,7 @@ PAGES.course = {roles:['teacher', 'admin'], render(user, id) {
   $$('[data-ok]').forEach(b => b.onclick = () => { if (!w()) return; const e = DB.enrollments.find(x => x.id === b.dataset.ok); e.status = 'active'; const s = DB.students.find(x => x.id === e.studentId); DB.notifications.push({id:uid('n'), to:e.studentId, text:`تم قبول اشتراكك في دورة «${c.title}» ✔`, at:Date.now(), by:c.teacherId}); log(`قبول اشتراك ${s?.name || ''} في «${c.title}»`); save(); re(); });
   $$('[data-no]').forEach(b => b.onclick = async () => { if (!w() || !await confirmAction('رفض طلب الاشتراك؟')) return; DB.enrollments = DB.enrollments.filter(x => x.id !== b.dataset.no); save(); re(); });
   $$('[data-rm]').forEach(b => b.onclick = async () => { if (!w() || !await confirmAction('إلغاء اشتراك هذا الطالب في الدورة؟')) return; DB.enrollments = DB.enrollments.filter(x => x.id !== b.dataset.rm); log(`إلغاء اشتراك طالب في «${c.title}»`); save(); re(); });
-  const enrollAll = list => { let n = 0; for (const s of list) { const e = C.enr(c.id, s.id); if (e) { if (e.status !== 'active') { e.status = 'active'; n++; } } else { DB.enrollments.push({id:uid('en'), teacherId:c.teacherId, courseId:c.id, studentId:s.id, status:'active', at:Date.now()}); n++; } } if (n) { log(`إضافة ${n} طالب إلى «${c.title}»`); save(); } toast(n ? `تمت إضافة ${n} طالب ✔` : 'كلهم مشتركون بالفعل'); re(); };
+  const enrollAll = list => { let n = 0; for (const s of list) { const e = C.enr(c.id, s.id); if (e) { if (e.status !== 'active') { e.status = 'active'; n++; } } else { DB.enrollments.push({id:uid('en'), teacherId:c.teacherId, courseId:c.id, studentId:s.id, status:'active', at:Date.now()}); n++; } } if (n) { log(`إضافة ${nn(n,'طالب')} إلى «${c.title}»`); save(); } toast(n ? `تمت إضافة ${nn(n,'طالب')} ✔` : 'كلهم مشتركون بالفعل'); re(); };
   $('#cadd') && ($('#cadd').onclick = async () => { if (!w()) return; const ids = new Set(mem.map(s => s.id)); const opts = DB.students.filter(s => s.teacherId === c.teacherId && !ids.has(s.id)).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
     if (!opts.length) return toast('كل طلابك مشتركون بالفعل.');
     const v = await formDialog('إضافة طالب إلى الدورة', [{k:'sid', label:'الطالب', type:'select', options:opts.map(s => [s.id, `${s.name} – ${DB.classes.find(x => x.id === s.classId)?.section || ''}`])}], 'إضافة');
@@ -207,9 +207,9 @@ PAGES.mycourses = {roles:['student'], render(user) {
       : e?.status === 'pending' ? `<span class="tag c-gold">بانتظار موافقة المعلم</span><button class="lnk" data-cancel="${e.id}">إلغاء الطلب</button>`
       : c.open !== false ? `<button class="btn btn-gold btn-sm" data-req="${c.id}">طلب الاشتراك</button>` : '<span class="tag c-navy">الاشتراك مغلق حاليًا</span>';
     return `<div class="ccard"><div class="cover" style="${C.cover(c)}">${I.course}<b>${esc(c.title)}</b><span>${esc([c.grade, c.subject].filter(Boolean).join(' · '))}</span></div>
-      <div class="cb">${c.description ? `<p class="meta clamp">${esc(c.description)}</p>` : ''}<p class="meta">${total} درس${!ok && c.price ? ' · ' + esc(c.price) : ''}</p>
+      <div class="cb">${c.description ? `<p class="meta clamp">${esc(c.description)}</p>` : ''}<p class="meta">${nn(total,'درس')}${!ok && c.price ? ' · ' + esc(c.price) : ''}</p>
       ${ok ? `${pbar(p.pct)}<p class="meta">أنهيت ${p.done} من ${p.total} (${Math.round(p.pct)}٪)</p>` : ''}
-      <div class="cta">${act}${!ok && free ? `<a class="btn btn-line btn-sm" href="#learn-${c.id}">${free} درس مجاني</a>` : ''}</div></div></div>`; };
+      <div class="cta">${act}${!ok && free ? `<a class="btn btn-line btn-sm" href="#learn-${c.id}">${nn(free,'درس')} مجاني</a>` : ''}</div></div></div>`; };
   const inner = `<div class="page-h"><div><h1>دوراتي</h1><p>كل دروس معلمك في مكان واحد – شاهد، اقرأ، وعلّم على الدرس عند إنهائه.</p></div></div>
   ${list.length ? `<div class="cgrid">${list.map(card).join('')}</div>` : '<div class="card"><p class="empty">لا توجد دورات متاحة حاليًا.</p></div>'}`;
   $('#app').innerHTML = shell(user, 'mycourses', inner);
@@ -327,7 +327,7 @@ PAGES.landing.render = function () {
   const secs = $$('.ls'), after = id => document.getElementById('s-' + id);
   const ins = (html, refIds) => { const ref = refIds.map(after).find(Boolean); const d = document.createElement('div'); d.innerHTML = html; const el = d.firstElementChild; if (ref) ref.after(el); else secs[secs.length - 1].before(el); return el; };
   if (pc.length) {
-    const grid = `<div class="cgrid">${pc.map(c => `<div class="ccard"><div class="cover" style="${C.cover(c)}">${I.course}<b>${esc(c.title)}</b><span>${esc([c.grade, c.subject].filter(Boolean).join(' · '))}</span></div><div class="cb">${c.description ? `<p class="meta clamp">${esc(c.description)}</p>` : ''}<p class="meta">${c.lessons} درس${c.price ? ' · <b class="price">' + esc(c.price) + '</b>' : ''}</p><div class="cta">${on ? `<button class="btn btn-teal btn-sm" data-jc="${esc(c.title)}">سجّل في الدورة</button>` : wa ? `<a class="btn btn-teal btn-sm" target="_blank" rel="noopener" href="${esc(waLink('أرغب في الاشتراك في دورة: ' + c.title))}">اشترك الآن</a>` : ''}</div></div></div>`).join('')}</div>`;
+    const grid = `<div class="cgrid">${pc.map(c => `<div class="ccard"><div class="cover" style="${C.cover(c)}">${I.course}<b>${esc(c.title)}</b><span>${esc([c.grade, c.subject].filter(Boolean).join(' · '))}</span></div><div class="cb">${c.description ? `<p class="meta clamp">${esc(c.description)}</p>` : ''}<p class="meta">${nn(c.lessons,'درس')}${c.price ? ' · <b class="price">' + esc(c.price) + '</b>' : ''}</p><div class="cta">${on ? `<button class="btn btn-teal btn-sm" data-jc="${esc(c.title)}">سجّل في الدورة</button>` : wa ? `<a class="btn btn-teal btn-sm" target="_blank" rel="noopener" href="${esc(waLink('أرغب في الاشتراك في دورة: ' + c.title))}">اشترك الآن</a>` : ''}</div></div></div>`).join('')}</div>`;
     const cs = after('courses');
     if (cs) cs.querySelector('.lw').insertAdjacentHTML('beforeend', `<div style="margin-top:18px">${grid}</div>`);
     else ins(`<section class="ls alt" id="s-courses"><div class="lw"><h2>الدورات المتاحة</h2><p class="sub">دورات منظمة بدروس فيديو وشرح مكتوب وملفات – وتتابع تقدمك درسًا بدرس</p>${grid}</div></section>`, ['subjects', 'why']);
@@ -390,7 +390,7 @@ PAGES.apply = {render(user, tid) {
     if (!t) { $('#app').innerHTML = `${head}<main class="wrap"><div class="card" style="text-align:center"><h2>رابط التسجيل غير صالح</h2><p class="meta">تأكد من الرابط مع معلمك.</p></div></main>`; return; }
     $('#app').innerHTML = `${head}<main class="wrap apply">
       <div class="card tcard">${t.avatar ? `<img class="tav" src="${esc(t.avatar)}" alt="">` : `<div class="tav">${esc(initials(t.name))}</div>`}<div><span class="meta">التسجيل لدى</span><h1>${esc(t.name)}</h1><p class="meta">${esc([t.subject, t.school].filter(Boolean).join(' · '))}</p></div></div>
-      ${pc.length ? `<h3 class="sh" style="margin-top:18px">الدورات المتاحة</h3><div class="cgrid">${pc.map(c => `<div class="ccard"><div class="cover" style="${C.cover(c)}">${I.course}<b>${esc(c.title)}</b><span>${esc([c.grade, c.subject].filter(Boolean).join(' · '))}</span></div><div class="cb"><p class="meta">${c.lessons} درس${c.price ? ' · <b class="price">' + esc(c.price) + '</b>' : ''}</p></div></div>`).join('')}</div>` : ''}
+      ${pc.length ? `<h3 class="sh" style="margin-top:18px">الدورات المتاحة</h3><div class="cgrid">${pc.map(c => `<div class="ccard"><div class="cover" style="${C.cover(c)}">${I.course}<b>${esc(c.title)}</b><span>${esc([c.grade, c.subject].filter(Boolean).join(' · '))}</span></div><div class="cb"><p class="meta">${nn(c.lessons,'درس')}${c.price ? ' · <b class="price">' + esc(c.price) + '</b>' : ''}</p></div></div>`).join('')}</div>` : ''}
       <h3 class="sh" style="margin-top:18px">بيانات التسجيل</h3>${joinFormHtml(pc)}</main>`;
     bindJoinForm(tid, pc);
     document.title = `التسجيل لدى ${t.name} – HABIB EDU`;
@@ -447,7 +447,7 @@ function studentCoursesCard(user) {
   const st = C.student(user); if (!st) return '';
   const list = DB.courses.filter(c => C.access(c, st));
   if (!list.length) return '';
-  return `<div class="card"><h3>دوراتي <a class="c" href="#mycourses">كل الدورات ←</a></h3><ul class="list">${list.map(c => { const p = C.progress(c, st.id); return `<li><div style="flex:1"><a href="#learn-${c.id}"><b>${esc(c.title)}</b></a><div class="meta">${p.done} / ${p.total} درس</div>${pbar(p.pct)}</div></li>`; }).join('')}</ul></div>`;
+  return `<div class="card"><h3>دوراتي <a class="c" href="#mycourses">كل الدورات ←</a></h3><ul class="list">${list.map(c => { const p = C.progress(c, st.id); return `<li><div style="flex:1"><a href="#learn-${c.id}"><b>${esc(c.title)}</b></a><div class="meta">${p.done} / ${nn(p.total,'درس',1)}</div>${pbar(p.pct)}</div></li>`; }).join('')}</ul></div>`;
 }
 
 /* ---------- بيانات تجريبية (الوضع المحلي فقط) ---------- */

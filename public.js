@@ -39,7 +39,7 @@ PAGES.landing = {render() {
     <div class="fgrid">${feats.map(([ic, t, d]) => `<div class="f"><div class="ic">${ic}</div><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>
   </section>
   ${S.subscriptionsEnabled && plans.length ? `<section class="features" style="background:var(--bg)"><h2>باقات الاشتراك للمعلمين</h2><p class="sub">ابدأ بتجربة مجانية ${S.trialDays} يومًا</p>
-    <div class="plans">${plans.map((p, i) => `<div class="plan ${i === plans.length - 1 ? 'hl' : ''}"><h3>${esc(p.name)}</h3><div class="pr">${p.price} <small>${esc(S.currency)} / شهريًا</small></div><ul><li>حتى ${p.maxClasses} فصول</li><li>حتى ${p.maxStudents} طالب</li><li>متابعة يومية ودرجات وتقارير</li><li>واجهة خاصة لكل طالب</li></ul><button class="btn btn-teal" onclick="go('register')">ابدأ التجربة</button></div>`).join('')}</div>
+    <div class="plans">${plans.map((p, i) => `<div class="plan ${i === plans.length - 1 ? 'hl' : ''}"><h3>${esc(p.name)}</h3><div class="pr">${p.price} <small>${esc(S.currency)} / شهريًا</small></div><ul><li>حتى ${p.maxClasses} فصول</li><li>حتى ${nn(p.maxStudents,'طالب')}</li><li>متابعة يومية ودرجات وتقارير</li><li>واجهة خاصة لكل طالب</li></ul><button class="btn btn-teal" onclick="go('register')">ابدأ التجربة</button></div>`).join('')}</div>
     <p class="sub" style="margin-top:18px">${esc(S.paymentInfo)}</p></section>` : ''}
   <footer class="site">© ${new Date().getFullYear()} <b>HABIB EDU</b> – جميع الحقوق محفوظة لـ <b>Mr. Habib Ouda – حبيب عودة</b> · الإصدار ${APP.version}</footer>`;
 }};

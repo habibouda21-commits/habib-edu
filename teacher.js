@@ -20,7 +20,7 @@ PAGES.teacher = {roles:['teacher','admin'], render(user) {
   const acts = DB.activity.filter(a => user.role === 'admin' || a.by === user.id).slice(0, 6);
   const quick = [[I.addUser,'إضافة طالب','students','add'],[I.check,'تسجيل حضور','followup'],[I.grade,'رصد درجات','grades'],[I.exam,'إنشاء اختبار','grades','exam'],[I.file,'إضافة ملف','library'],[I.note,'تسجيل ملاحظة','followup']];
   const inner = `
-  <div class="page-h"><div><h1>${new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير'}، ${esc(user.name)} 👋</h1><p>${fmtDate(today())} · ${classes.length} فصول · ${students.length} طالب</p></div></div>
+  <div class="page-h"><div><h1>${new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير'}، ${esc(user.name)} 👋</h1><p>${fmtDate(today())} · ${classes.length} فصول · ${nn(students.length,'طالب')}</p></div></div>
   <div class="grid g4">
     ${statCard(I.users,'c-navy',students.length,'إجمالي الطلاب')}${statCard(I.class,'c-gold',classes.length,'عدد الفصول')}
     ${statCard(I.check,'c-teal',cnt('present'),'حاضرون ' + (isToday ? 'اليوم' : ''))}${statCard(I.x,'c-red',cnt('absent'),'غائبون ' + (isToday ? 'اليوم' : ''))}
@@ -60,7 +60,7 @@ PAGES.classes = {roles:['teacher','admin'], render(user) {
   ${classes.length ? `<div class="grid g3">${classes.map(c => {
     const st = DB.students.filter(s => s.classId === c.id); const v = avg(st.map(s => Data.studentPct(s.id)).filter(x => x != null));
     return `<div class="ccard"><div class="top"><div><h4>${esc(c.section)}</h4><div class="meta">${esc(c.grade)} · ${esc(c.subject)}</div><div class="meta">${esc(c.term)} · ${esc(c.year)}</div></div><span class="tag c-teal">${pct(v)}</span></div>
-      <div class="meta">${st.length} طالب · نظام: ${esc(Data.scheme(c).name)}</div>
+      <div class="meta">${nn(st.length,'طالب')} · نظام: ${esc(Data.scheme(c).name)}</div>
       <div class="acts"><a class="btn btn-line btn-sm" href="#followup" data-c="${c.id}">المتابعة</a><a class="btn btn-line btn-sm" href="#grades" data-c="${c.id}">الدرجات</a><a class="btn btn-line btn-sm" href="#students" data-c="${c.id}">الطلاب</a><button class="btn btn-line btn-sm" data-edit="${c.id}">تعديل</button><button class="btn btn-red btn-sm" data-del="${c.id}">حذف</button></div></div>`; }).join('')}</div>`
     : '<div class="card empty">لا توجد فصول بعد. اضغط «فصل جديد» للبدء.</div>'}`;
   $('#app').innerHTML = shell(user, 'classes', inner);
@@ -136,7 +136,7 @@ PAGES.students = {roles:['teacher','admin'], render(user) {
   const cName = id => (DB.classes.find(x => x.id === id) || {}).section || '—';
   const absN = id => DB.daily.filter(d => d.studentId === id && d.status === 'absent').length;
   const inner = `
-  <div class="page-h"><div><h1>الطلاب</h1><p>${all.length} طالب${planOf(user).maxStudents !== Infinity && user.role === 'teacher' ? ` · باقتك تسمح بـ ${planOf(user).maxStudents}` : ''}</p></div>
+  <div class="page-h"><div><h1>الطلاب</h1><p>${nn(all.length,'طالب')}${planOf(user).maxStudents !== Infinity && user.role === 'teacher' ? ` · باقتك تسمح بـ ${planOf(user).maxStudents}` : ''}</p></div>
     <div class="cta"><button class="btn btn-line" id="bexp">تصدير CSV</button><button class="btn btn-line" id="bimp">استيراد Excel / CSV</button><button class="btn btn-teal" id="badd">+ طالب</button></div></div>
   <div class="toolbar"><input class="inp" id="q" placeholder="ابحث بالاسم أو الرقم المدرسي" value="${esc(q)}"><select class="inp" id="fc">${classOptions(user, cls, true)}</select></div>
   <div class="card"><div class="tbl"><table class="t"><thead><tr><th>الاسم</th><th>الرقم</th><th>الفصل</th><th class="c">النسبة</th><th class="c">غياب</th><th></th></tr></thead><tbody>
@@ -262,7 +262,7 @@ function importStudents(user) {
     const ownerUser = DB.users.find(u => u.id === owner);
     if (ownerUser && !checkLimit(ownerUser, 'students', ok.length)) return;
     let n = 0; for (const it of ok) { DB.students.push({id:uid('s'), teacherId:owner, name:it.name, schoolNo:it.schoolNo || String(Date.now()).slice(-6) + n, classId:cid, phone:'', note:''}); n++; }
-    audit('student', cid, 'import', null, n, `استيراد ${n} طالب إلى ${DB.classes.find(c => c.id === cid).section}`); log(`استيراد ${n} طالب`); save(); o.remove(); toast(`تم استيراد ${n} طالب ✔`); route();
+    audit('student', cid, 'import', null, n, `استيراد ${nn(n,'طالب')} إلى ${DB.classes.find(c => c.id === cid).section}`); log(`استيراد ${nn(n,'طالب')}`); save(); o.remove(); toast(`تم استيراد ${nn(n,'طالب')} ✔`); route();
   };
 }
 
@@ -288,7 +288,7 @@ PAGES.profile = {roles:['teacher','admin'], render(user, id) {
     <div class="card"><h3>الدرجات في جميع الاختبارات</h3>${exams.length ? `<div class="tbl"><table class="t"><thead><tr><th>التقييم</th><th>البند</th><th class="c">الدرجة</th><th class="c">النسبة</th></tr></thead><tbody>${exams.map(e => { const g = DB.grades.find(x => x.examId === e.id && x.studentId === s.id); return `<tr><td>${esc(e.title)}<div class="meta">${fmtDate(e.date)}</div></td><td>${esc((sch.items.find(i => i.key === e.category) || {}).name || '—')}</td><td class="c">${g ? g.score + ' / ' + e.maxScore : '—'}</td><td class="c">${g ? pct(g.score / e.maxScore * 100) : '—'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">لا توجد تقييمات.</p>'}</div>
     <div class="card"><h3>حسب بنود نظام الدرجات</h3><div class="bars">${sch.items.map(it => { const v = cat(it); return `<div class="bar-row"><span>${esc(it.name)} <small class="meta">${it.weight}٪</small></span><div class="bar"><i style="width:${v == null ? 0 : Math.round(v)}%"></i></div><b>${pct(v)}</b></div>`; }).join('')}</div></div>
     <div class="card"><h3>سجل التطور خلال العام</h3>${ex.length ? `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${H - 15 - .6 * (H - 30)}" y2="${H - 15 - .6 * (H - 30)}" stroke="#FCA5A5" stroke-dasharray="4 4"/><polyline fill="none" stroke="#14B8A6" stroke-width="3" points="${pts.map(q => q.join(',')).join(' ')}" vector-effect="non-scaling-stroke"/>${pts.map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="5" fill="#0B1F4B"/>`).join('')}</svg><p class="meta">كل نقطة اختبار مرتّبة زمنيًا · الخط الأحمر = 60٪</p>` : '<p class="empty">لا توجد بيانات كافية.</p>'}</div>
-    <div class="card"><h3>المتابعة الصفية <span class="c">${d.length} يوم مسجّل</span></h3><dl class="kv">
+    <div class="card"><h3>المتابعة الصفية <span class="c">${nn(d.length,'يوم')} مسجّل</span></h3><dl class="kv">
       <dt>المشاركة (مجموع النقاط)</dt><dd>${here.reduce((t, x) => t + (+x.part || 0), 0)}</dd>
       <dt>إحضار الكتاب</dt><dd>${here.filter(x => x.book).length} / ${here.filter(x => x.book != null).length}</dd>
       <dt>الدفتر</dt><dd>${here.filter(x => x.notebook).length} / ${here.filter(x => x.notebook != null).length}</dd>

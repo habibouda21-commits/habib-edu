@@ -19,7 +19,7 @@ PAGES.library = {roles:['teacher','admin'], render(user) {
   const grades = [...new Set(mine(user, DB.files).map(f => f.meta.grade).filter(Boolean))];
   const share = f => !f.shared ? '<span class="tag c-navy">خاص بي</span>' : f.classId ? `<span class="tag c-teal">${esc((DB.classes.find(c => c.id === f.classId) || {}).section || '')}</span>` : '<span class="tag c-teal">كل طلابي</span>';
   const inner = `
-  <div class="page-h"><div><h1>المكتبة</h1><p>كتب، خطط، مذكرات، أوراق عمل واختبارات سابقة – مصنّفة ويمكن مشاركتها مع الطلاب · ${list.length} ملف</p></div><button class="btn btn-teal" id="bup">+ رفع ملفات</button></div>
+  <div class="page-h"><div><h1>المكتبة</h1><p>كتب، خطط، مذكرات، أوراق عمل واختبارات سابقة – مصنّفة ويمكن مشاركتها مع الطلاب · ${nn(list.length,'ملف')}</p></div><button class="btn btn-teal" id="bup">+ رفع ملفات</button></div>
   <div class="toolbar"><input class="inp" id="lq" placeholder="بحث بالاسم أو الوحدة أو الدرس" value="${esc(F.q || '')}"><select class="inp" id="lt"><option value="">كل الأنواع</option>${FILE_TYPES.map(t => `<option ${t === F.type ? 'selected' : ''}>${t}</option>`).join('')}</select><select class="inp" id="lg"><option value="">كل الصفوف</option>${grades.map(g => `<option ${g === F.grade ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>
   <div class="card"><div class="tbl"><table class="t"><thead><tr><th>الملف</th><th>النوع</th><th>الصف / المادة</th><th>الوحدة / الدرس</th><th>المشاركة</th><th></th></tr></thead><tbody>
   ${list.map(f => `<tr><td><button class="lnk" data-open="${f.id}">${ficon(f.mime)} ${esc(f.name)}</button><div class="meta">${fsize(f.size)} · ${fmtTime(f.at)}</div></td><td>${esc(f.meta.type || '—')}</td><td>${esc(f.meta.grade || '')} ${f.meta.subject ? '· ' + esc(f.meta.subject) : ''}<div class="meta">${esc(f.meta.term || '')} ${esc(f.meta.year || '')}</div></td><td>${esc(f.meta.unit || '—')}<div class="meta">${esc(f.meta.lesson || '')}</div></td><td>${share(f)}</td>
@@ -51,7 +51,7 @@ async function fileMetaDialog(user, f) {
   const shr = {shared:v.share !== 'private', classId:v.share !== 'private' && v.share !== 'all' ? v.share : null};
   try {
     if (f) { Object.assign(f, {meta}, shr); }
-    else { toast('جاري رفع الملفات…'); const done = await Files.upload(picked, {kind:'library', teacherId:user.id, meta, ...shr}); log(`رفع ${done.length} ملف إلى المكتبة`); }
+    else { toast('جاري رفع الملفات…'); const done = await Files.upload(picked, {kind:'library', teacherId:user.id, meta, ...shr}); log(`رفع ${nn(done.length,'ملف')} إلى المكتبة`); }
     save(); toast('تم الحفظ ✔'); route();
   } catch (e) { toast('تعذّر الرفع: ' + (e.message || e)); }
 }
@@ -102,7 +102,7 @@ function assignDetail(user, id) {
   <div class="page-h"><div><h1>${esc(a.title)}</h1><p>${esc(c?.section || '')} · التسليم ${a.due ? fmtDateY(a.due) : '—'} · الدرجة من ${a.maxScore} · تُرصد تلقائيًا في «الدرجات»</p></div>
     <div class="cta"><a class="btn btn-line" href="#assign">رجوع</a><button class="btn btn-line" id="bed">تعديل</button><button class="btn btn-red" id="bdel">حذف</button></div></div>
   <div class="card">${a.body ? `<p style="white-space:pre-wrap">${esc(a.body)}</p>` : '<p class="empty">بدون تعليمات.</p>'}<div style="margin-top:8px">${fileChips(a.fileIds, true)}</div></div>
-  <div class="card" style="margin-top:14px"><h3>التسليمات <span class="c">${DB.submissions.filter(s => s.assignmentId === a.id).length} / ${sts.length}</span></h3><div class="tbl"><table class="t"><thead><tr><th>الطالب</th><th>الحالة</th><th>التسليم</th><th class="c">الدرجة</th><th>ملاحظة المعلم</th><th></th></tr></thead><tbody>
+  <div class="card" style="margin-top:14px"><h3>التسليمات <span class="meta" style="font-weight:400">· اكتب الدرجة واضغط Enter للحفظ والانتقال للطالب التالي</span> <span class="c">${DB.submissions.filter(s => s.assignmentId === a.id).length} / ${sts.length}</span></h3><div class="tbl"><table class="t"><thead><tr><th>الطالب</th><th>الحالة</th><th>التسليم</th><th class="c">الدرجة</th><th>ملاحظة المعلم</th><th></th></tr></thead><tbody>
   ${sts.map(s => { const sb = subOf(s.id); const [t, cl] = subStatusTag(a, sb);
     return `<tr data-s="${s.id}"><td>${esc(s.name)}</td><td><span class="tag ${cl}">${t}</span>${sb ? `<div class="meta">${fmtTime(sb.at)}</div>` : ''}</td><td style="max-width:260px">${sb?.text ? `<div style="white-space:pre-wrap;font-size:.88rem">${esc(sb.text)}</div>` : ''}${sb ? fileChips(sb.fileIds) : '—'}</td>
       <td class="c"><input class="ginp" data-score inputmode="decimal" value="${sb?.score ?? ''}"></td><td><input class="inp" data-fb style="padding:6px 8px;font-size:.88rem" value="${esc(sb?.feedback || '')}" placeholder="ملاحظة للطالب"></td><td><button class="btn btn-teal btn-sm" data-save>حفظ</button></td></tr>`; }).join('')}
@@ -127,6 +127,10 @@ function assignDetail(user, id) {
     const g = DB.grades.find(x => x.examId === a.examId && x.studentId === sid);
     if (sc == null) { if (g) DB.grades = DB.grades.filter(x => x !== g); } else if (g) { g.score = sc; g.at = Date.now(); } else DB.grades.push({id:uid('g'), examId:a.examId, studentId:sid, score:sc, at:Date.now(), by:user.id});
     save(); toast('تم الحفظ ورصد الدرجة ✔'); route();
+    if (UI.gnext != null) { const nx = $$('[data-score]')[UI.gnext]; UI.gnext = null; if (nx) { nx.focus(); nx.select?.(); } }
+  });
+  $$('[data-score],[data-fb]').forEach(inp => inp.onkeydown = e => {   // Enter يحفظ وينتقل للطالب التالي (مثل صفحة الدرجات)
+    if (e.key !== 'Enter') return; e.preventDefault(); const tr = inp.closest('tr'); UI.gnext = $$('tr[data-s]').indexOf(tr) + 1; tr.querySelector('[data-save]').click();
   });
 }
 
@@ -135,7 +139,7 @@ const myStudent = user => DB.students.find(s => s.id === user.studentId);
 PAGES.shw = {roles:['student'], render(user) {
   const st = myStudent(user); if (!st) return go('student');
   const list = DB.assignments.filter(a => a.classId === st.classId).sort((a, b) => (b.due || '').localeCompare(a.due || ''));
-  const inner = `<div class="page-h"><div><h1>واجباتي</h1><p>${list.length} واجب</p></div></div>
+  const inner = `<div class="page-h"><div><h1>واجباتي</h1><p>${nn(list.length,'واجب')}</p></div></div>
   <div class="flist">${list.map(a => { const sb = DB.submissions.find(s => s.assignmentId === a.id && s.studentId === st.id); const [t, cl] = subStatusTag(a, sb); const locked = sb && sb.score != null;
     return `<div class="card" data-a="${a.id}"><h3>${esc(a.title)} <span class="tag ${cl}">${t}</span></h3><p class="meta">آخر موعد: ${a.due ? fmtDateY(a.due) : '—'} · الدرجة من ${a.maxScore}</p>
       ${a.body ? `<p style="white-space:pre-wrap;margin:8px 0">${esc(a.body)}</p>` : ''}${(a.fileIds || []).length ? `<div style="margin:6px 0">${fileChips(a.fileIds)}</div>` : ''}
@@ -174,9 +178,9 @@ PAGES.bank = {roles:['teacher','admin'], render(user) {
   const units = [...new Set(all.map(q => q.unit).filter(Boolean))];
   const counts = opts(QT).map(([k, t]) => [t, all.filter(q => q.type === k).length]).filter(x => x[1]);
   const inner = `
-  <div class="page-h"><div><h1>بنك الأسئلة</h1><p>${all.length} سؤال · ${counts.map(([t, n]) => t + ' ' + n).join(' · ') || 'ابدأ بإضافة أسئلتك'}</p></div><button class="btn btn-teal" id="badd">+ سؤال</button></div>
+  <div class="page-h"><div><h1>بنك الأسئلة</h1><p>${nn(all.length,'سؤال')} · ${counts.map(([t, n]) => t + ' ' + n).join(' · ') || 'ابدأ بإضافة أسئلتك'}</p></div><button class="btn btn-teal" id="badd">+ سؤال</button></div>
   <div class="toolbar"><input class="inp" id="bq" placeholder="بحث في نص السؤال" value="${esc(F.q || '')}"><select class="inp" id="bt">${selOpts(QT, F.type, 'كل الأنواع')}</select><select class="inp" id="bd">${selOpts(DIFF, F.diff, 'كل المستويات')}</select><select class="inp" id="bu"><option value="">كل الوحدات</option>${units.map(u => `<option ${u === F.unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></div>
-  <div class="flist">${list.map(q => `<div class="frow"><div class="h"><div><span class="tag c-navy">${QT[q.type]}</span> <span class="tag ${q.diff === 'hard' ? 'c-red' : q.diff === 'easy' ? 'c-teal' : 'c-amber'}">${DIFF[q.diff] || ''}</span> <span class="meta">${q.points} درجة · ${esc([q.grade, q.unit, q.lesson].filter(Boolean).join(' · '))}${q.source ? ' · المصدر: ' + esc(q.source) + (q.year ? ' ' + esc(q.year) : '') : ''}</span></div>
+  <div class="flist">${list.map(q => `<div class="frow"><div class="h"><div><span class="tag c-navy">${QT[q.type]}</span> <span class="tag ${q.diff === 'hard' ? 'c-red' : q.diff === 'easy' ? 'c-teal' : 'c-amber'}">${DIFF[q.diff] || ''}</span> <span class="meta">${nn(q.points,'درجة')} · ${esc([q.grade, q.unit, q.lesson].filter(Boolean).join(' · '))}${q.source ? ' · المصدر: ' + esc(q.source) + (q.year ? ' ' + esc(q.year) : '') : ''}</span></div>
     <div class="ctl"><button class="btn btn-line btn-sm" data-ed="${q.id}">تعديل</button><button class="btn btn-line btn-sm" data-cp="${q.id}">نسخ</button><button class="btn btn-red btn-sm" data-del="${q.id}">حذف</button></div></div>
     <div style="white-space:pre-wrap">${esc(q.text)}</div>${q.type === 'mcq' ? `<ol style="margin:4px 22px 0" type="أ">${(q.options || []).map((o, i) => `<li ${String(i + 1) === String(q.answer) ? 'style="color:var(--teal-d);font-weight:700"' : ''}>${esc(o)}</li>`).join('')}</ol>` : `<div class="meta">الإجابة: ${esc(q.type === 'tf' ? (q.answer === 'T' ? 'صح' : 'خطأ') : q.answer || '—')}</div>`}</div>`).join('') || '<div class="card empty">لا توجد أسئلة مطابقة.</div>'}</div>`;
   $('#app').innerHTML = shell(user, 'bank', inner);
@@ -217,7 +221,7 @@ PAGES.tests = {roles:['teacher','admin'], render(user, id) {
   const list = mine(user, DB.tests).sort((a, b) => (b.at || 0) - (a.at || 0));
   const inner = `<div class="page-h"><div><h1>الاختبارات</h1><p>أنشئ اختبارًا يدويًا أو عشوائيًا من بنك الأسئلة، بنماذج مختلفة، واطبعه محلولًا أو غير محلول</p></div><button class="btn btn-teal" id="badd">+ اختبار جديد</button></div>
   <div class="grid g3">${list.map(t => { const pts = t.items.reduce((s, i) => s + (+i.points || 0), 0);
-    return `<div class="ccard"><h4>${esc(t.title)}</h4><div class="meta">${t.items.length} سؤال · ${pts} درجة · ${t.duration} دقيقة · ${t.forms} نموذج</div><div class="meta">${esc((DB.classes.find(c => c.id === t.classId) || {}).section || 'بدون فصل')}</div><div class="acts"><a class="btn btn-teal btn-sm" href="#tests-${t.id}">فتح</a></div></div>`; }).join('') || '<div class="card empty">لا توجد اختبارات بعد.</div>'}</div>`;
+    return `<div class="ccard"><h4>${esc(t.title)}</h4><div class="meta">${nn(t.items.length,'سؤال')} · ${nn(pts,'درجة')} · ${nn(t.duration,'دقيقة')} · ${t.forms} نموذج</div><div class="meta">${esc((DB.classes.find(c => c.id === t.classId) || {}).section || 'بدون فصل')}</div><div class="acts"><a class="btn btn-teal btn-sm" href="#tests-${t.id}">فتح</a></div></div>`; }).join('') || '<div class="card empty">لا توجد اختبارات بعد.</div>'}</div>`;
   $('#app').innerHTML = shell(user, 'tests', inner);
   $('#badd').onclick = () => { if (!guardWrite(user)) return; const c = Data.classes(user)[0]; const t = {id:uid('t'), teacherId:user.id, classId:c?.id || null, title:'اختبار جديد', duration:45, forms:1, items:[], instructions:'أجب عن جميع الأسئلة التالية.', at:Date.now()}; DB.tests.push(t); save(); go('tests-' + t.id); };
 }};
@@ -226,7 +230,7 @@ function testBuilder(user, id) {
   const Q = qid => DB.questions.find(q => q.id === qid);
   const items = t.items.filter(i => Q(i.qid)); const pts = items.reduce((s, i) => s + (+i.points || 0), 0);
   const inner = `
-  <div class="page-h"><div><h1>${esc(t.title)}</h1><p>${items.length} سؤال · المجموع ${pts} درجة</p></div><div class="cta"><a class="btn btn-line" href="#tests">رجوع</a><button class="btn btn-red" id="bdel">حذف</button></div></div>
+  <div class="page-h"><div><h1>${esc(t.title)}</h1><p>${nn(items.length,'سؤال')} · المجموع ${nn(pts,'درجة')}</p></div><div class="cta"><a class="btn btn-line" href="#tests">رجوع</a><button class="btn btn-red" id="bdel">حذف</button></div></div>
   <div class="card"><div class="fgrid2">
     <div><label class="fl">عنوان الاختبار</label><input class="inp" id="tt" value="${esc(t.title)}"></div>
     <div><label class="fl">الفصل</label><select class="inp" id="tc"><option value="">بدون</option>${classOptions(user, t.classId)}</select></div>
@@ -274,7 +278,7 @@ async function randomQuestions(user, t) {
     const pool = all.filter(q => q.type === k && !have.has(q.id) && (!v.unit || q.unit === v.unit) && (!v.diff || q.diff === v.diff)).sort(() => Math.random() - .5).slice(0, n);
     pool.forEach(q => { t.items.push({qid:q.id, points:q.points}); have.add(q.id); added++; });
   }
-  save(); toast(added ? `تمت إضافة ${added} سؤال` : 'لا توجد أسئلة مطابقة'); route();
+  save(); toast(added ? `تمت إضافة ${nn(added,'سؤال')}` : 'لا توجد أسئلة مطابقة'); route();
 }
 /* نماذج مختلفة: ترتيب الأسئلة والخيارات يختلف حسب النموذج (ثابت لكل نموذج) */
 function seeded(seed) { let s = seed * 9301 + 49297; return () => (s = (s * 9301 + 49297) % 233280) / 233280; }
@@ -290,14 +294,14 @@ function printTest(t, f, solved, word) {
     if (q.type === 'mcq') a = `<ol class="op">${it.order.map((oi, j) => `<li class="${solved && String(oi + 1) === String(q.answer) ? 'ok' : ''}"><b>${L[j]})</b> ${esc(q.options[oi])}</li>`).join('')}</ol>`;
     else if (q.type === 'tf') a = solved ? `<div class="ans">الإجابة: ${q.answer === 'T' ? 'صح ✓' : 'خطأ ✗'}</div>` : '<div class="tf">( صح )&nbsp;&nbsp;&nbsp;&nbsp;( خطأ )</div>';
     else a = solved ? `<div class="ans">${esc(q.answer || '').replace(/\n/g, '<br>')}${q.steps ? `<div class="st"><b>خطوات الحل:</b><br>${esc(q.steps).replace(/\n/g, '<br>')}</div>` : ''}</div>` : lines(q.type === 'essay' || q.type === 'calc' ? 5 : q.type === 'fill' ? 1 : 3);
-    return `<div class="q"><div class="qh"><b>السؤال ${k + 1}:</b> <span>(${it.points} درجة)</span></div><div class="qt">${esc(q.text).replace(/\n/g, '<br>')}</div>${a}</div>`; }).join('');
+    return `<div class="q"><div class="qh"><b>السؤال ${k + 1}:</b> <span>(${nn(it.points,'درجة')})</span></div><div class="qt">${esc(q.text).replace(/\n/g, '<br>')}</div>${a}</div>`; }).join('');
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(t.title)}</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet"><style>
   body{font-family:Cairo,sans-serif;margin:24px;color:#0F172A;font-size:14px}.hd{display:grid;grid-template-columns:1fr auto 1fr;border:2px solid #0B1F4B;border-radius:10px;padding:10px 14px;gap:10px;align-items:center}
   .hd h1{font-size:18px;margin:0;text-align:center;color:#0B1F4B}.hd .r{font-size:12px;line-height:1.8}.sv{display:flex;gap:20px;margin:12px 0;font-size:13px}.sv span{flex:1;border-bottom:1px dotted #555;padding-bottom:4px}
   .q{border-bottom:1px dashed #ccc;padding:10px 0;break-inside:avoid}.qh{display:flex;justify-content:space-between;color:#0B1F4B}.qt{margin:4px 0}.op{list-style:none;padding:0;margin:4px 12px;display:grid;grid-template-columns:1fr 1fr;gap:4px 20px}
   .op li.ok{background:#CCFBF1;font-weight:700;border-radius:6px;padding:0 6px}.ln{border-bottom:1px solid #999;height:26px}.tf{margin:6px 12px}.ans{background:#F0FDFA;border-right:4px solid #14B8A6;padding:6px 10px;margin:6px 0}.st{margin-top:6px;color:#334155}
   .ft{margin-top:20px;font-size:11px;color:#64748B;text-align:center}.badge{display:inline-block;background:#D4AF37;color:#0B1F4B;border-radius:12px;padding:0 10px;font-weight:700}@page{margin:14mm}</style></head><body>
-  <div class="hd"><div class="r">${esc(c?.grade || '')} ${c ? '· ' + esc(c.section) : ''}<br>المادة: ${esc(c?.subject || '')}<br>المعلم: ${esc(me?.name || '')}</div><h1>${esc(t.title)}<br><span class="badge">نموذج ${L[f]}${solved ? ' – محلول' : ''}</span></h1><div class="r" style="text-align:left">الزمن: ${t.duration} دقيقة<br>المجموع: ${pts} درجة<br>عدد الأسئلة: ${items.length}</div></div>
+  <div class="hd"><div class="r">${esc(c?.grade || '')} ${c ? '· ' + esc(c.section) : ''}<br>المادة: ${esc(c?.subject || '')}<br>المعلم: ${esc(me?.name || '')}</div><h1>${esc(t.title)}<br><span class="badge">نموذج ${L[f]}${solved ? ' – محلول' : ''}</span></h1><div class="r" style="text-align:left">الزمن: ${nn(t.duration,'دقيقة')}<br>المجموع: ${nn(pts,'درجة')}<br>عدد الأسئلة: ${items.length}</div></div>
   ${solved ? '' : '<div class="sv"><span>اسم الطالب:</span><span>الفصل:</span><span>الدرجة:&nbsp;&nbsp;&nbsp;&nbsp;/ ' + pts + '</span></div>'}
   ${t.instructions ? `<p><b>تعليمات:</b> ${esc(t.instructions)}</p>` : ''}${body}<div class="ft">HABIB EDU – Mr. Habib Ouda</div>
   <script>window.onload=()=>{document.fonts.ready.then(()=>setTimeout(()=>window.print(),300))}<\/script></body></html>`;

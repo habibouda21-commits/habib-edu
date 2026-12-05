@@ -232,7 +232,7 @@ const Room = {
     this.capVideo(p);
     pc.ontrack = e => { if (e.track.kind !== 'audio') return; p.track = e.track; const a = new Audio(); a.autoplay = true; a.srcObject = new MediaStream([e.track]); a.muted = p.mic !== 'on'; p.audioEl = a; a.play().catch(() => {}); if (ROOM.speaker === p.uid) this.setSpeaker(p.uid); };
     p.dc = pc.createDataChannel('ctl', {ordered:true});
-    p.dc.onopen = () => { p.connected = true; this.sendTo(p, {t:'state', board:Board.state(), chat:ROOM.chat.slice(-50), perm:{mic:p.mic !== 'off', draw:p.draw, chat:!ROOM.chatOff}, view:ROOM.view, speaker:ROOM.speaker, title:ROOM.m.title}); this.paintPeople(); this.status(`متصل: ${this.count()} طالب`); };
+    p.dc.onopen = () => { p.connected = true; this.sendTo(p, {t:'state', board:Board.state(), chat:ROOM.chat.slice(-50), perm:{mic:p.mic !== 'off', draw:p.draw, chat:!ROOM.chatOff}, view:ROOM.view, speaker:ROOM.speaker, title:ROOM.m.title}); this.paintPeople(); this.status(`متصل: ${nn(this.count(),'طالب')}`); };
     p.dc.onmessage = e => { try { this.fromStudent(p, JSON.parse(e.data)); } catch {} };
     pc.onconnectionstatechange = () => { const s = pc.connectionState; if (s === 'failed' || s === 'closed') this.drop(p.uid); if (s === 'connected') p.connected = true; this.paintPeople(); };
     await pc.setLocalDescription(); await iceDone(pc);
@@ -240,7 +240,7 @@ const Room = {
     this.paintPeople();
   },
   capVideo(p) { try { const ps = p.tV.sender.getParameters(); if (!ps.encodings?.length) return; ps.encodings[0].maxBitrate = ROOM.local.screen ? 900000 : 350000; ps.encodings[0].maxFramerate = ROOM.local.screen ? 8 : 20; p.tV.sender.setParameters(ps).catch(() => {}); } catch {} },
-  drop(uid, silent) { const p = ROOM.peers.get(uid); if (!p) return; try { p.pc.close(); } catch {} if (p.audioEl) p.audioEl.srcObject = null; ROOM.peers.delete(uid); if (ROOM.speaker === uid) this.setSpeaker(null); if (!silent) { this.paintPeople(); this.status(`متصل: ${this.count()} طالب`); } },
+  drop(uid, silent) { const p = ROOM.peers.get(uid); if (!p) return; try { p.pc.close(); } catch {} if (p.audioEl) p.audioEl.srcObject = null; ROOM.peers.delete(uid); if (ROOM.speaker === uid) this.setSpeaker(null); if (!silent) { this.paintPeople(); this.status(`متصل: ${nn(this.count(),'طالب')}`); } },
   count() { return [...ROOM.peers.values()].filter(p => p.connected).length; },
   sendTo(p, m) { try { if (p.dc?.readyState === 'open') p.dc.send(JSON.stringify(m)); } catch {} },
   toAll(m, except) { for (const p of ROOM.peers.values()) if (p.uid !== except) this.sendTo(p, m); },
@@ -317,7 +317,7 @@ const Room = {
     const user = currentUser(); if (!guardWrite(user)) return;
     const date = today(); let n = 0;
     for (const [sid] of ROOM.seen) { const st = DB.students.find(s => s.id === sid); if (!st) continue; let r = DB.daily.find(d => d.studentId === sid && d.date === date); if (!r) { DB.daily.push({id:uid('d'), studentId:sid, classId:st.classId, date, status:'present', part:0, book:null, notebook:null, hw:null, activity:null, beh:'', aca:''}); n++; } else if (r.status !== 'present') { r.status = 'present'; n++; } }
-    log(`تسجيل حضور الحصة المباشرة «${ROOM.m.title}» (${ROOM.seen.size} طالب)`); save(); toast(`تم تسجيل حضور ${ROOM.seen.size} طالب ✔`);
+    log(`تسجيل حضور الحصة المباشرة «${ROOM.m.title}» (${nn(ROOM.seen.size,'طالب')})`); save(); toast(`تم تسجيل حضور ${nn(ROOM.seen.size,'طالب')} ✔`);
   },
   /* ---------- الوسائط ---------- */
   async micOn() {
@@ -373,7 +373,7 @@ const Room = {
         const doc = await BoardFiles.pdf(rec.path); const n = Math.min(doc.numPages, 80);
         const pages = Array.from({length:n}, (_, i) => ({id:rid(), bg:{type:'pdf', path:rec.path, n:i + 1, name:f.name}, items:[]}));
         const at = Board.cur + 1; this.op({op:'pages', at, pages}); this.op({op:'goto', cur:at});
-        toast(`تمت إضافة ${n} صفحة من «${f.name}» ✔`);
+        toast(`تمت إضافة ${nn(n,'صفحة')} من «${f.name}» ✔`);
       }
     } catch (e) { toast('تعذّر رفع الملف: ' + (Cloud.on ? Cloud.err(e) : e.message || e)); }
   },
@@ -469,7 +469,7 @@ const Room = {
     const list = [...R.peers.values()].sort((a, b) => (b.hand - a.hand) || a.name.localeCompare(b.name, 'ar'));
     const cls = DB.classes.find(c => c.id === R.m.classId), total = DB.students.filter(s => s.classId === R.m.classId).length;
     $('#rpanel').innerHTML = `<div class="ptools"><button class="btn btn-line btn-sm" id="pmute">🔇 كتم الجميع</button><button class="btn btn-line btn-sm" id="plock">${R.locked ? '🔓 فتح الدخول' : '🔒 قفل الدخول'}</button><button class="btn btn-line btn-sm" id="pchat">${R.chatOff ? '💬 تفعيل الدردشة' : '🚫 إيقاف الدردشة'}</button><button class="btn btn-teal btn-sm" id="patt">✔ تسجيل الحضور</button></div>
-      <p class="meta" style="margin:6px 4px">${this.count()} متصل من ${total} طالب في ${esc(cls?.section || '')}</p>
+      <p class="meta" style="margin:6px 4px">${this.count()} متصل من ${nn(total,'طالب',1)} في ${esc(cls?.section || '')}</p>
       <ul class="plist">${list.map(p => `<li data-u="${p.uid}"><div class="avatar xs">${avInner(studentAvatar(p.sid), p.name)}</div><div class="pn"><b>${p.hand ? '✋ ' : ''}${esc(p.name)}</b><small class="meta">${p.connected ? (p.mic === 'on' ? '🎤 يتحدث' : p.mic === 'allowed' ? '🎤 مسموح' : 'متصل') : 'جاري الاتصال…'}${p.draw ? ' · ✏️' : ''}</small></div>
         <div class="pa"><button class="ib ${p.mic !== 'off' ? 'on' : ''}" data-mic title="${p.mic !== 'off' ? 'سحب الكلمة' : 'إعطاء الكلمة'}">${p.mic !== 'off' ? I.mic : I.micoff}</button><button class="ib ${p.draw ? 'on' : ''}" data-draw title="${p.draw ? 'منع الكتابة' : 'السماح بالكتابة على السبورة'}">${I.pen}</button><button class="ib red" data-kick title="إخراج">✖</button></div></li>`).join('') || '<li class="empty">لم ينضم أحد بعد. أرسل للطلاب: «الحصص المباشرة ← انضم».</li>'}</ul>`;
     $('#pmute').onclick = () => this.muteAll();

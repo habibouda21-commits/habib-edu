@@ -632,3 +632,8 @@ body.sbpresent{overflow:hidden}
 .sbplay .ib{width:38px;height:38px;border:0;background:transparent;border-radius:10px;display:grid;place-items:center;cursor:pointer;color:inherit}.sbplay .ib svg{width:20px;height:20px}
 .sbplayhost{flex:1;position:relative;overflow:hidden}
 #sbvr.on{background:#dbeafe}
+/* v1.4.3 – شريط القوائم على الجوال: تظليل عند الطرف يوضّح وجود عناصر أخرى بالسحب */
+@media (max-width:860px){.nav .in,.subnav .in{-webkit-mask-image:linear-gradient(to left,#000 86%,transparent);mask-image:linear-gradient(to left,#000 86%,transparent);padding-inline-end:48px}}
+/* v1.4.3 – جدول الدرجات على الجوال: عمود الاسم أعرض وثابت ولا ينكسر على عدة أسطر */
+@media (max-width:760px){table.t .sticky-col{min-width:132px;max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:-6px 0 8px -6px rgba(0,0,0,.18)}table.t td.sticky-col a{white-space:nowrap}}
+@media (max-width:760px){table.t thead th.c{min-width:104px}}

@@ -5,7 +5,7 @@
    البيانات في هذه النسخة تُحفظ على الجهاز (وضع محلي).
    مخطط قاعدة البيانات السحابية في supabase/schema.sql
    ========================================================= */
-const APP = {version:'1.4.2', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
+const APP = {version:'1.4.3', schema:2, key:'habibedu.v2', sessKey:'habibedu.session'};
 
 /* ---------- Icons ---------- */
 const sv = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -51,6 +51,15 @@ const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const pct = v => v == null ? '—' : Math.round(v) + '٪';
 const initials = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join(' ');
 const num = v => { const s = String(v ?? '').trim().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').replace(',', '.'); return s === '' ? null : Number(s); };
+/* صياغة العدد مع المعدود بالعربية: 1 سؤال واحد، 2 سؤالان، 3-10 أسئلة، 11+ سؤال. keep=1 يُبقي الرقم دائمًا */
+const AR_N = {'سؤال':['سؤالان','أسئلة'],'درجة':['درجتان','درجات'],'درس':['درسان','دروس'],'طالب':['طالبان','طلاب'],'ملف':['ملفان','ملفات'],'دقيقة':['دقيقتان','دقائق'],'صفحة':['صفحتان','صفحات'],'تجربة':['تجربتان','تجارب'],'واجب':['واجبان','واجبات'],'تعليق':['تعليقان','تعليقات'],'يوم':['يومان','أيام'],'فصل':['فصلان','فصول']};
+function nn(n, w, keep) {
+  const f = AR_N[w], v = Number(n);
+  if (!f || !Number.isInteger(v) || v < 0) return `${n} ${w}`;
+  if (v >= 3 && v <= 10) return `${v} ${f[1]}`;
+  if (keep || v === 0 || v > 10) return `${v} ${w}`;
+  return v === 1 ? `${w} واحد${w.endsWith('ة') ? 'ة' : ''}` : f[0];
+}
 const isSchoolDay = d => d.getDay() !== 5 && d.getDay() !== 6;   // الجمعة والسبت عطلة
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 3400); }
@@ -59,7 +68,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.re
 function confirmAction(msg) {
   return new Promise(res => {
     const o = document.createElement('div'); o.className = 'modal';
-    o.innerHTML = `<div class="mbox"><p>${esc(msg)}</p><div class="cta" style="justify-content:center;margin-top:16px"><button class="btn btn-red" data-a="1">نعم، تأكيد</button><button class="btn btn-line" data-a="0">إلغاء</button></div></div>`;
+    o.innerHTML = `<div class="mbox"><p>${esc(msg)}</p><div class="cta" style="justify-content:center;margin-top:16px"><button class="btn ${/حذف|مسح|رفض|إزالة|إلغاء|استبدال|إخراج|نهائي/.test(msg) ? 'btn-red' : 'btn-teal'}" data-a="1">نعم، تأكيد</button><button class="btn btn-line" data-a="0">إلغاء</button></div></div>`;
     o.onclick = e => { const a = e.target.closest('[data-a]'); if (a || e.target === o) { o.remove(); res(!!(a && a.dataset.a === '1')); } };
     document.body.appendChild(o);
   });
@@ -282,8 +291,9 @@ function route() {
   if ((name === 'login' || name === 'register') && user) return go(HOME[user.role]);
   window.scrollTo(0, 0);
   (page || PAGES.landing).render(user, arg);
+  try { const on = document.querySelector('.nav a.on'); const bar = on && on.parentElement; if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft += on.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - on.clientWidth) / 2; } catch (e) {}   // أظهر القائمة الحالية في شريط الجوال
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => { document.querySelectorAll('body > .modal').forEach(m => m.remove()); route(); });   // أغلق أي نافذة مفتوحة عند الانتقال لصفحة أخرى
 
 /* ---------- Shell ---------- */
 function brand() { return `<div class="brand">${I.logo}<div class="bt"><b>HABIB <span>EDU</span></b><small>حبيب إديو</small></div></div>`; }
@@ -299,7 +309,7 @@ function shell(user, active, inner) {
   let banner = '';
   if (user.role === 'teacher' && !st.owner) {
     if (!st.active) banner = `<div class="banner red"><span><b>${esc(st.reason)}</b> – يمكنك عرض بياناتك فقط حتى التجديد.</span><span>${esc(DB.settings.paymentInfo)}</span></div>`;
-    else if (st.left <= 5) banner = `<div class="banner gold"><span>باقتك «${esc(planOf(user).name)}» تنتهي خلال ${st.left} يوم (${fmtDateY(st.until)}).</span><span>${esc(DB.settings.paymentInfo)}</span></div>`;
+    else if (st.left <= 5) banner = `<div class="banner gold"><span>باقتك «${esc(planOf(user).name)}» تنتهي خلال ${nn(st.left,'يوم')} (${fmtDateY(st.until)}).</span><span>${esc(DB.settings.paymentInfo)}</span></div>`;
   }
   return `<header class="appbar">${brand()}<div class="who">${typeof Cloud !== 'undefined' && Cloud.on ? '<span id="cloudBadge" class="tag c-teal">☁︎ محفوظ في السحابة</span>' : ''}<div class="avatar">${esc(initials(user.name))}</div><div class="nm">${esc(user.name)}<small>${roleLabel}</small></div><button class="btn btn-ghost btn-sm" onclick="logout()" title="تسجيل الخروج">${I.out}<span>خروج</span></button></div></header>
   ${nav.length ? `<nav class="nav"><div class="in">${nav.map(([h, t, ic]) => `<a href="#${h}" class="${h === active ? 'on' : ''}">${ic}${t}</a>`).join('')}</div></nav>` : ''}

@@ -71,14 +71,14 @@ async function classCards(user, classId) {
   if (!guardWrite(user)) return;
   const sts = Data.students(user).filter(s => !classId || s.classId === classId).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   if (!sts.length) return toast('لا يوجد طلاب.');
-  if (!await confirmAction(`إنشاء روابط دخول جديدة لـ ${sts.length} طالب وطباعة بطاقاتهم؟\nالروابط وكلمات المرور السابقة لهؤلاء الطلاب ستتوقف.`)) return;
+  if (!await confirmAction(`إنشاء روابط دخول جديدة لـ ${nn(sts.length,'طالب')} وطباعة بطاقاتهم؟\nالروابط وكلمات المرور السابقة لهؤلاء الطلاب ستتوقف.`)) return;
   const out = []; let i = 0;
   for (const s of sts) {
     i++; toast(`جاري التجهيز ${i} / ${sts.length}…`);
     try { const {username, password} = await studentAccess(s, true); out.push({s, u:username, p:password, qr:await qrDataUrl(joinLink(username, password), 4)}); }
     catch (e) { toast(`تعذّر ${s.name}: ${e.message}`); }
   }
-  log(`إنشاء بطاقات دخول (${out.length} طالب)`); save(); if (Cloud.on) await Cloud.pull().catch(() => {});
+  log(`إنشاء بطاقات دخول (${nn(out.length,'طالب')})`); save(); if (Cloud.on) await Cloud.pull().catch(() => {});
   if (out.length) printCards(out, 'بطاقات دخول ' + (DB.classes.find(c => c.id === classId)?.section || 'الطلاب'));
 }
 

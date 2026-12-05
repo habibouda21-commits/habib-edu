@@ -152,7 +152,7 @@ PAGES.results = {roles:['teacher', 'admin'], render(user, id) {
     ${qs.filter(x => x.pct != null && x.pct < 50).length ? `<div class="banner red" style="margin-top:12px"><span>⚠ أسئلة أخفق فيها معظم الطلاب: ${qs.filter(x => x.pct != null && x.pct < 50).length} – تحتاج إعادة شرح.</span></div>` : ''}
     ${Object.keys(units).length > 1 ? `<h4 class="sh" style="margin-top:16px">حسب الدرس / الوحدة</h4>${Charts.bars(Object.entries(units).map(([k, v]) => ({name:k, v:avg(v)})).sort((a, b) => a.v - b.v))}` : ''}`
     : '<p class="empty">يظهر التحليل بعد تصحيح المحاولات.</p>'}`;
-  const inner = `<div class="page-h"><div><a class="meta" href="#tests-${t.id}">← الاختبار</a><h1>نتائج: ${esc(t.title)}</h1><p>${esc(c?.section || '')} · ${t.items.length} سؤال · ${t.duration} دقيقة</p></div><div class="cta"><button class="btn btn-gold" id="rgb" ${graded.length ? '' : 'disabled'}>رصد في الدرجات</button></div></div>
+  const inner = `<div class="page-h"><div><a class="meta" href="#tests-${t.id}">← الاختبار</a><h1>نتائج: ${esc(t.title)}</h1><p>${esc(c?.section || '')} · ${nn(t.items.length,'سؤال')} · ${nn(t.duration,'دقيقة')}</p></div><div class="cta"><button class="btn btn-gold" id="rgb" ${graded.length ? '' : 'disabled'}>رصد في الدرجات</button></div></div>
   <div class="grid g4" style="margin-bottom:14px">${statCard(I.users, 'c-navy', `${new Set(at.filter(a => a.status !== 'open').map(a => a.studentId)).size} / ${sts.length}`, 'سلّموا')}${statCard(I.grade, 'c-teal', pcts.length ? Math.round(avg(pcts)) + '٪' : '—', 'المتوسط')}${statCard(I.check, 'c-gold', pcts.length ? Math.round(Math.max(...pcts)) + '٪ / ' + Math.round(Math.min(...pcts)) + '٪' : '—', 'الأعلى / الأدنى')}${statCard(I.exam, pend.length ? 'c-red' : 'c-navy', pend.length, 'بانتظار التصحيح')}</div>
   <div class="tabs"><button data-t="st" class="${tab === 'st' ? 'on' : ''}">الطلاب</button><button data-t="an" class="${tab === 'an' ? 'on' : ''}">تحليل الأسئلة</button></div>
   <div class="card">${tab === 'st' ? stHtml : anHtml}</div>`;
@@ -169,7 +169,7 @@ PAGES.results = {roles:['teacher', 'admin'], render(user, id) {
     let ex = ex0; if (!ex) { ex = {id:uid('e'), classId:t.classId, title:t.title, date:v.date, maxScore:max, category:v.cat}; DB.exams.push(ex); } else Object.assign(ex, {date:v.date, category:v.cat, maxScore:max});
     let n = 0; for (const s of sts) { const a = best(s.id); if (!a || a.status !== 'graded') continue; const sc2 = Math.round(a.score / (a.maxScore || max) * max * 2) / 2;
       let g = DB.grades.find(x => x.examId === ex.id && x.studentId === s.id); if (g) g.score = sc2; else DB.grades.push({id:uid('g'), examId:ex.id, studentId:s.id, score:sc2, at:Date.now(), by:user.id}); n++; }
-    log(`رصد نتائج «${t.title}» (${n} طالب)`); save(); toast(`تم رصد ${n} درجة في سجل الدرجات ✔`);
+    log(`رصد نتائج «${t.title}» (${nn(n,'طالب')})`); save(); toast(`تم رصد ${nn(n,'درجة')} في سجل الدرجات ✔`);
   };
 }};
 function reviewAttempt(user, a, done) {
@@ -201,13 +201,13 @@ PAGES.sexams = {roles:['student'], render(user) {
       const st = t.open_attempt ? ['جارٍ – أكمل الحل', 'c-gold'] : notYet ? ['لم يبدأ بعد', 'c-navy'] : over ? ['انتهى', 'c-red'] : left <= 0 ? [t.last_status === 'submitted' ? 'بانتظار التصحيح' : 'تم التسليم', 'c-teal'] : ['متاح الآن', 'c-teal'];
       const can = t.open_attempt || (!notYet && !over && left > 0);
       return `<div class="card xcard"><div class="h"><h3>${esc(t.title)}</h3><span class="tag ${st[1]}">${st[0]}</span></div>
-        <p class="meta">${t.items} سؤال · ${t.total} درجة · ${t.duration} دقيقة · المحاولات ${t.used}/${t.max_attempts}</p>
+        <p class="meta">${nn(t.items,'سؤال')} · ${nn(t.total,'درجة')} · ${nn(t.duration,'دقيقة')} · المحاولات ${t.used}/${t.max_attempts}</p>
         ${t.opens_at || t.closes_at ? `<p class="meta">${t.opens_at ? 'يفتح ' + fmtDT(t.opens_at) : ''}${t.opens_at && t.closes_at ? ' · ' : ''}${t.closes_at ? 'يغلق ' + fmtDT(t.closes_at) : ''}</p>` : ''}
         ${t.best != null ? `<p>أفضل درجة: <b>${+(+t.best).toFixed(2)}</b> / ${t.total}</p>` : ''}
         ${can ? `<button class="btn ${t.open_attempt ? 'btn-gold' : 'btn-teal'}" data-go="${t.id}" data-open="${t.open_attempt ? 1 : 0}">${t.open_attempt ? 'متابعة الاختبار' : 'ابدأ الاختبار'}</button>` : ''}</div>`; };
     $('#xl').innerHTML = list.length ? `<div class="grid g2">${list.map(card).join('')}</div>` : '<div class="card"><p class="empty">لا توجد اختبارات إلكترونية حاليًا.</p></div>';
     $$('[data-go]').forEach(b => b.onclick = async () => { const t = list.find(x => x.id === b.dataset.go);
-      if (b.dataset.open !== '1' && !await confirmAction(`بدء «${t.title}»؟ لديك ${t.duration} دقيقة تبدأ الآن${(t.max_attempts || 1) - t.used === 1 ? '، وهذه محاولتك الوحيدة' : ''}.`)) return;
+      if (b.dataset.open !== '1' && !await confirmAction(`بدء «${t.title}»؟ لديك ${nn(t.duration,'دقيقة')} تبدأ الآن${(t.max_attempts || 1) - t.used === 1 ? '، وهذه محاولتك الوحيدة' : ''}.`)) return;
       go('exam-' + t.id); });
   }).catch(e => { $('#xl').innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p></div>`; });
 }};
@@ -227,7 +227,7 @@ PAGES.exam = {roles:['student'], render(user, tid) {
         : it.type === 'tf' ? `<div class="xop tf">${[['T', 'صح ✓'], ['F', 'خطأ ✗']].map(([x, l]) => `<label class="${v === x ? 'on' : ''}"><input type="radio" name="q_${it.qid}" value="${x}" ${v === x ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`
         : it.type === 'fill' ? `<input class="inp" name="q_${it.qid}" value="${esc(v)}" placeholder="اكتب الإجابة" autocomplete="off">`
         : `<textarea class="inp" name="q_${it.qid}" rows="${it.type === 'essay' || it.type === 'calc' ? 5 : 3}" placeholder="${it.type === 'calc' ? 'اكتب خطوات الحل والناتج' : 'اكتب إجابتك'}">${esc(v)}</textarea>`;
-      return `<div class="card xq" id="xq_${k}"><div class="h"><b>السؤال ${k + 1}</b><span class="meta">${+it.points} درجة · ${QT[it.type] || ''}</span></div><div class="qt">${esc(it.text).replace(/\n/g, '<br>')}</div>${body}</div>`; };
+      return `<div class="card xq" id="xq_${k}"><div class="h"><b>السؤال ${k + 1}</b><span class="meta">${nn(+it.points,'درجة')} · ${QT[it.type] || ''}</span></div><div class="qt">${esc(it.text).replace(/\n/g, '<br>')}</div>${body}</div>`; };
     $('#xm').innerHTML = `<div class="xbar"><div><b>${esc(P.title)}</b><div class="meta" id="xsv">محفوظ</div></div><div class="xtime" id="xt">${I.timer}<span>--:--</span></div><div class="meta" id="xpr"></div><button class="btn btn-gold btn-sm" id="xsub">تسليم</button></div>
       ${P.instructions ? `<div class="card" style="margin-bottom:12px"><b>تعليمات:</b> ${esc(P.instructions)}</div>` : ''}
       ${P.items.map(q).join('')}
@@ -291,7 +291,7 @@ function ensureTpl(tid) { if (DB.timetable.some(x => x.teacherId === tid && x.da
 let LRUN = null, LTIMER = null;
 window.addEventListener('hashchange', () => { if (LRUN && !location.hash.startsWith('#lesson-')) { clearInterval(LRUN); LRUN = null; } });
 const openSession = cid => DB.sessions.find(s => s.classId === cid && !s.endedAt);
-const dur = (a, b) => { const m = Math.round(((b || Date.now()) - a) / 60000); return m < 60 ? `${m} دقيقة` : `${Math.floor(m / 60)} س ${m % 60} د`; };
+const dur = (a, b) => { const m = Math.round(((b || Date.now()) - a) / 60000); return m < 60 ? `${nn(m,'دقيقة')}` : `${Math.floor(m / 60)} س ${m % 60} د`; };
 const BEH_POS = ['مشارك متميز', 'منضبط ومنتبه', 'متعاون مع زملائه', 'إجابة متميزة', 'أحضر أدواته كاملة'];
 const BEH_NEG = ['كثير الحديث', 'لم يُحضر الكتاب', 'لم يحل الواجب', 'استخدام الهاتف', 'نوم أثناء الحصة', 'خروج بدون إذن', 'عدم الانتباه'];
 const behList = r => String(r.beh || '').split('، ').map(x => x.trim()).filter(Boolean);
@@ -306,13 +306,13 @@ function dailyUpsert(user, c, sid, patch, date = today()) {
 const startBtn = (c, slot) => { const o = openSession(c.id); return `<a class="btn ${o ? 'btn-gold' : 'btn-teal'}" href="#lesson-${c.id}${slot ? '~' + slot.period : ''}">${o ? '● متابعة' : '▶ ابدأ'} ${esc(c.section)}${slot ? `<small>الحصة ${slot.period}${slot.s ? ' · ' + slot.s : ''}</small>` : `<small>${esc(c.subject)}</small>`}</a>`; };
 
 PAGES.lessons = {roles:['teacher', 'admin'], render(user) {
-  const cls = Data.classes(user), tab = UI.sel.lstab || 'today', tid = ttOwner(user), nn = nowNext(user);
+  const cls = Data.classes(user), tab = UI.sel.lstab || 'today', tid = ttOwner(user), nwn = nowNext(user);
   const list = DB.sessions.filter(s => user.role === 'admin' || s.teacherId === user.id).sort((a, b) => b.startedAt - a.startedAt).slice(0, 80);
   const cnt = (s, k) => DB.daily.filter(d => d.classId === s.classId && d.date === s.date && d.status === k).length;
   const cname = id => DB.classes.find(c => c.id === id)?.section || '';
-  const todayHtml = `${nn.now ? `<div class="card lnow"><span class="tag c-gold">الحصة الآن</span><h2>${esc(cname(nn.now.classId))} – الحصة ${nn.now.period}</h2><p class="meta">${nn.now.s} – ${nn.now.e}${nn.now.room ? ' · ' + esc(nn.now.room) : ''}</p>${startBtn(DB.classes.find(c => c.id === nn.now.classId), nn.now)}</div>` : ''}
-    <div class="card"><h3>حصص اليوم – ${DAYS[new Date().getDay()] || 'عطلة'}</h3>${nn.all.length ? `<div class="lday">${nn.all.map(x => { const c = DB.classes.find(y => y.id === x.classId), done = DB.sessions.some(s => s.classId === x.classId && s.date === today() && s.endedAt && (s.period == null || s.period === x.period));
-      return `<div class="lslot ${nn.now === x ? 'now' : ''} ${done ? 'done' : ''}"><b>${x.period}</b><div><b>${esc(c.section)}</b><div class="meta">${x.s} – ${x.e}${x.room ? ' · ' + esc(x.room) : ''}</div></div>${done ? '<span class="tag c-teal">تمت ✓</span>' : startBtn(c, x)}</div>`; }).join('')}</div>`
+  const todayHtml = `${nwn.now ? `<div class="card lnow"><span class="tag c-gold">الحصة الآن</span><h2>${esc(cname(nwn.now.classId))} – الحصة ${nwn.now.period}</h2><p class="meta">${nwn.now.s} – ${nwn.now.e}${nwn.now.room ? ' · ' + esc(nwn.now.room) : ''}</p>${startBtn(DB.classes.find(c => c.id === nwn.now.classId), nwn.now)}</div>` : ''}
+    <div class="card"><h3>حصص اليوم – ${DAYS[new Date().getDay()] || 'عطلة'}</h3>${nwn.all.length ? `<div class="lday">${nwn.all.map(x => { const c = DB.classes.find(y => y.id === x.classId), done = DB.sessions.some(s => s.classId === x.classId && s.date === today() && s.endedAt && (s.period == null || s.period === x.period));
+      return `<div class="lslot ${nwn.now === x ? 'now' : ''} ${done ? 'done' : ''}"><b>${x.period}</b><div><b>${esc(c.section)}</b><div class="meta">${x.s} – ${x.e}${x.room ? ' · ' + esc(x.room) : ''}</div></div>${done ? '<span class="tag c-teal">تمت ✓</span>' : startBtn(c, x)}</div>`; }).join('')}</div>`
       : `<p class="empty">لا توجد حصص في جدولك اليوم. <a href="#" data-lt2="tt">أضف حصصك للجدول</a></p>`}</div>
     <div class="card" style="margin-top:14px"><h3>حصة خارج الجدول</h3>${cls.length ? `<div class="lstart">${cls.map(c => startBtn(c)).join('')}</div>` : '<p class="empty">أنشئ فصلًا أولًا.</p>'}</div>`;
   const P = periodsOf(tid), tcls = DB.classes.filter(c => c.teacherId === tid);
@@ -344,7 +344,7 @@ PAGES.lessons = {roles:['teacher', 'admin'], render(user) {
   $('#ttadd').onclick = () => { if (!guardWrite(user)) return; ensureTpl(tid); const last = periodsOf(tid).slice(-1)[0], s = last.e || '13:30', e = String(Math.floor((hm(s) + 45) / 60)).padStart(2, '0') + ':' + String((hm(s) + 45) % 60).padStart(2, '0');
     DB.timetable.push({id:uid('tt'), teacherId:tid, day:TT_TPL, period:last.n + 1, classId:null, starts:s, ends:e, room:''}); save(); route(); };
   $('#ttdel') && ($('#ttdel').onclick = async () => { const last = periodsOf(tid).slice(-1)[0]; const used = DB.timetable.filter(x => x.teacherId === tid && x.day !== TT_TPL && x.period === last.n).length;
-    if (!guardWrite(user) || !await confirmAction(`حذف الحصة ${last.n}${used ? ` (مستخدمة في ${used} يوم)` : ''} من الجدول؟`)) return; ensureTpl(tid);
+    if (!guardWrite(user) || !await confirmAction(`حذف الحصة ${last.n}${used ? ` (مستخدمة في ${nn(used,'يوم')})` : ''} من الجدول؟`)) return; ensureTpl(tid);
     DB.timetable = DB.timetable.filter(x => !(x.teacherId === tid && x.period === last.n)); save(); route(); });
 }};
 function sessionDetail(s) { const c = DB.classes.find(x => x.id === s.classId), o = document.createElement('div'); o.className = 'modal'; document.body.appendChild(o);
@@ -389,7 +389,7 @@ PAGES.lesson = {roles:['teacher', 'admin'], render(user, arg) {
       <p class="meta" style="margin-top:8px">عند البدء يُسجَّل كل الطلاب «حاضر» لليوم، ثم المس بطاقة الغائب أو المتأخر.</p></div>`);
     const keep = {t:'', p:''};
     $('#ls_up').onchange = async e => { if (!guardWrite(user)) return; keep.t = $('#ls_t').value; keep.p = $('#ls_p').value; const picked = [...e.target.files]; if (!picked.length) return;
-      toast('جاري رفع الملفات…'); try { const done = await Files.upload(picked, {kind:'library', teacherId:c.teacherId, meta:{subject:c.subject}}); save(); UI.sel.lsPick = [...(UI.sel.lsPick || []), ...done.map(f => f.id)]; PAGES.lesson.render(user, arg); $('#ls_t').value = keep.t; $('#ls_p').value = keep.p; toast(`تم رفع ${done.length} ملف ✔`); } catch (err) { toast('تعذّر الرفع: ' + (err.message || err)); } };
+      toast('جاري رفع الملفات…'); try { const done = await Files.upload(picked, {kind:'library', teacherId:c.teacherId, meta:{subject:c.subject}}); save(); UI.sel.lsPick = [...(UI.sel.lsPick || []), ...done.map(f => f.id)]; PAGES.lesson.render(user, arg); $('#ls_t').value = keep.t; $('#ls_p').value = keep.p; toast(`تم رفع ${nn(done.length,'ملف')} ✔`); } catch (err) { toast('تعذّر الرفع: ' + (err.message || err)); } };
     (UI.sel.lsPick || []).forEach(id => { const i = $(`.lsfiles input[value="${id}"]`); if (i) i.checked = true; });
     $('#ls_go').onclick = () => {
       if (!guardWrite(user)) return;
@@ -429,7 +429,7 @@ PAGES.lesson = {roles:['teacher', 'admin'], render(user, arg) {
   $$('[data-pv]').forEach(b => b.onclick = () => presentFile(b.dataset.pv));
   $$('[data-rmf]').forEach(b => b.onclick = () => { if (!guardWrite(user)) return; s.fileIds = s.fileIds.filter(x => x !== b.dataset.rmf); save(); re(); });
   $('#lf_up') && ($('#lf_up').onchange = async e => { if (!guardWrite(user)) return; const picked = [...e.target.files]; if (!picked.length) return; toast('جاري رفع الملفات…');
-    try { const done = await Files.upload(picked, {kind:'library', teacherId:c.teacherId, meta:{subject:c.subject}}); s.fileIds = [...s.fileIds, ...done.map(f => f.id)]; save(); re(); toast(`تم رفع ${done.length} ملف ✔`); } catch (err) { toast('تعذّر الرفع: ' + (err.message || err)); } });
+    try { const done = await Files.upload(picked, {kind:'library', teacherId:c.teacherId, meta:{subject:c.subject}}); s.fileIds = [...s.fileIds, ...done.map(f => f.id)]; save(); re(); toast(`تم رفع ${nn(done.length,'ملف')} ✔`); } catch (err) { toast('تعذّر الرفع: ' + (err.message || err)); } });
   $('#lf_lib') && ($('#lf_lib').onclick = () => { const fs = DB.files.filter(f => f.kind === 'library' && f.teacherId === c.teacherId && !s.fileIds.includes(f.id)).sort((a, b) => b.at - a.at);
     const o = overlay(`<h3>إضافة من المكتبة</h3>${fs.length ? `<div class="lsfiles">${fs.map(f => `<label><input type="checkbox" value="${f.id}"> ${ficon(f.mime)} ${esc(f.name)}</label>`).join('')}</div>` : '<p class="empty">لا توجد ملفات أخرى في المكتبة.</p>'}<div class="cta" style="margin-top:12px"><button class="btn btn-teal" data-ok>إضافة</button><button class="btn btn-line" data-x>إلغاء</button></div>`);
     o.querySelector('[data-x]').onclick = () => o.remove();
@@ -471,9 +471,9 @@ const _tHome = PAGES.teacher.render;
 PAGES.teacher.render = function (user) {
   _tHome.apply(this, arguments);
   const cls = Data.classes(user); const ph = $('.page-h'); if (!cls.length || !ph) return;
-  const nn = nowNext(user), cn = id => DB.classes.find(c => c.id === id);
+  const nwn = nowNext(user), cn = id => DB.classes.find(c => c.id === id);
   const d = document.createElement('div'); d.className = 'card lquick';
-  d.innerHTML = nn.now || nn.next ? `<div class="lqn">${nn.now ? `<span class="tag c-gold">الآن</span><b>${esc(cn(nn.now.classId).section)} – الحصة ${nn.now.period}</b>${startBtn(cn(nn.now.classId), nn.now)}` : `<span class="tag c-navy">التالية ${nn.next.s}</span><b>${esc(cn(nn.next.classId).section)} – الحصة ${nn.next.period}</b>${startBtn(cn(nn.next.classId), nn.next)}`}</div><a class="meta" href="#lessons">جدول اليوم ←</a>`
+  d.innerHTML = nwn.now || nwn.next ? `<div class="lqn">${nwn.now ? `<span class="tag c-gold">الآن</span><b>${esc(cn(nwn.now.classId).section)} – الحصة ${nwn.now.period}</b>${startBtn(cn(nwn.now.classId), nwn.now)}` : `<span class="tag c-navy">التالية ${nwn.next.s}</span><b>${esc(cn(nwn.next.classId).section)} – الحصة ${nwn.next.period}</b>${startBtn(cn(nwn.next.classId), nwn.next)}`}</div><a class="meta" href="#lessons">جدول اليوم ←</a>`
     : `<b>${I.board} ابدأ حصة:</b>${cls.map(c => { const o = openSession(c.id); return `<a class="btn ${o ? 'btn-gold' : 'btn-line'} btn-sm" href="#lesson-${c.id}">${o ? '● ' : ''}${esc(c.section)}</a>`; }).join('')}<a class="meta" href="#lessons" onclick="UI.sel.lstab='tt'">أضف جدولك ←</a>`;
   ph.after(d);
 };
